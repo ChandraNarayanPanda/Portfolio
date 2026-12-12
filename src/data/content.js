@@ -27,6 +27,7 @@ export const projects = [
       "A scam protection web app for students and job seekers in India. It checks suspicious messages, links, job offers, QR codes and screenshots with a rule-based engine and shows the exact words behind every warning. All checks run in the browser, so nothing the user checks is uploaded.",
     tech: ["React", "TypeScript", "Tailwind CSS", "Three.js", "Tesseract.js", "Vercel"],
     image: "/images/cyberrakshak.webp",
+    video: "/videos/cyberrakshak.mp4",
     realShot: true,
     alt: "Home page of CyberRakshak AI with a glowing shield and the line Your Shield Against Spam and Fraud",
     github: "https://github.com/ChandraNarayanPanda/cyberrakshak-ai",

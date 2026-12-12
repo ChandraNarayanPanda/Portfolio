@@ -8,6 +8,7 @@ import {
 } from "framer-motion";
 import { ArrowUpRight } from "lucide-react";
 import { projects, githubProfile } from "../data/content";
+import PreviewVideo from "./PreviewVideo";
 
 const ease = [0.22, 1, 0.36, 1];
 
@@ -22,8 +23,17 @@ function Tilt({ children, badge }) {
   const sry = useSpring(ry, { stiffness: 150, damping: 18 });
   const glare = useMotionTemplate`radial-gradient(380px circle at ${gx}% ${gy}%, rgba(255,255,255,0.20), transparent 55%)`;
 
+  const onLeave = () => {
+    rx.set(0);
+    ry.set(0);
+    gx.set(50);
+    gy.set(50);
+  };
+
   const onMove = (e) => {
     if (reduce || e.pointerType === "touch") return;
+    /* lie flat under a button, so it does not move away from the pointer */
+    if (e.target.closest("button")) return onLeave();
     const r = ref.current.getBoundingClientRect();
     const px = (e.clientX - r.left) / r.width;
     const py = (e.clientY - r.top) / r.height;
@@ -31,13 +41,6 @@ function Tilt({ children, badge }) {
     rx.set((0.5 - py) * 18);
     gx.set(px * 100);
     gy.set(py * 100);
-  };
-
-  const onLeave = () => {
-    rx.set(0);
-    ry.set(0);
-    gx.set(50);
-    gy.set(50);
   };
 
   return (
@@ -107,6 +110,7 @@ function Thumb({ project }) {
         loading="lazy"
         className="aspect-video w-full object-cover transition duration-700 group-hover:scale-105"
       />
+      {project.video && <PreviewVideo src={project.video} title={project.title} />}
     </Tilt>
   );
 }

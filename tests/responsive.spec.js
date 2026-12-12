@@ -380,6 +380,22 @@ test.describe("touch, accessibility and fallbacks", () => {
     await context.close();
   });
 
+  test("project video waits for its card and never hides the picture", async ({ page }) => {
+    await open(page);
+    const loaded = () => page.locator("#projects video").evaluate((v) => v.readyState);
+    expect(await loaded()).toBe(0);
+    const picture = page.locator("#projects img").first();
+    await picture.scrollIntoViewIfNeeded();
+    await expect.poll(loaded).toBeGreaterThan(0);
+    await expect(picture).toBeVisible();
+    const pause = page.getByRole("button", { name: /^Pause .* preview$/ });
+    const paused = () => page.locator("#projects video").evaluate((v) => v.paused);
+    await pause.click();
+    await expect.poll(paused).toBe(true);
+    await page.getByRole("button", { name: /^Play .* preview$/ }).click();
+    await expect.poll(paused).toBe(false);
+  });
+
   test("the 3D code is only downloaded near the contact section", async ({ page }) => {
     const chunks = [];
     page.on("request", (r) => r.url().includes("Scene3D") && chunks.push(r.url()));
