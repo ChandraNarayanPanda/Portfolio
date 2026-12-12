@@ -131,7 +131,7 @@ function Card({ project, index }) {
         <p className="text-xs font-semibold tabular-nums text-lime">
           {String(index + 1).padStart(2, "0")}
         </p>
-        <h3 className="mt-2 [overflow-wrap:anywhere] font-display text-3xl font-black uppercase leading-[1.05] md:text-5xl">
+        <h3 className="mt-2 [overflow-wrap:anywhere] font-display text-3xl font-black uppercase leading-[1.05] md:text-[min(3rem,4.4vw)]">
           {project.title}{" "}
           <em className="font-serif text-[0.9em] font-normal normal-case italic text-white/80">
             {project.accent}
