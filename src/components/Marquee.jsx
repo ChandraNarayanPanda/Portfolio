@@ -1,13 +1,16 @@
 import { skillRows } from "../data/content";
 
 function Row({ items, reverse }) {
-  const half = [...items, ...items];
-  const full = [...half, ...half];
+  /* six copies, moving by two: the row stays full even on a 4K screen */
+  const full = Array.from({ length: 6 }, () => items).flat();
   return (
     <div className="flex overflow-hidden" aria-hidden="true">
       <div className={`marquee-track ${reverse ? "marquee-reverse" : ""}`}>
         {full.map((skill, i) => (
-          <span key={i} className="flex items-center">
+          <span
+            key={i}
+            className={`flex items-center ${i >= items.length ? "marquee-copy" : ""}`}
+          >
             <span className="px-6 text-[11px] font-medium tracking-wider text-white/60 md:px-10 md:text-xs">
               {skill}
             </span>

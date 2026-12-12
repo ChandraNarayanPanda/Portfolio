@@ -50,7 +50,7 @@ function Tilt({ children, badge }) {
     >
       <div
         aria-hidden
-        className="pointer-events-none absolute -inset-4 rounded-3xl bg-lime/20 opacity-0 blur-2xl transition-opacity duration-500 group-hover:opacity-100"
+        className="pointer-events-none absolute -inset-y-4 inset-x-[max(-16px,-3vw)] rounded-3xl bg-lime/20 opacity-0 blur-2xl transition-opacity duration-500 group-hover:opacity-100"
       />
 
       <motion.div
@@ -98,6 +98,9 @@ function Thumb({ project }) {
     <Tilt badge={project.realShot ? null : "Preview artwork"}>
       <img
         src={project.image}
+        srcSet={`${project.image.replace(".webp", "-800.webp")} 800w, ${project.image} 1376w`}
+        sizes="(min-width: 768px) 46vw, 94vw"
+        decoding="async"
         alt={project.alt}
         width="1000"
         height="558"
@@ -128,13 +131,13 @@ function Card({ project, index }) {
         <p className="text-xs font-semibold tabular-nums text-lime">
           {String(index + 1).padStart(2, "0")}
         </p>
-        <h3 className="mt-2 font-display text-3xl font-black uppercase leading-[1.05] md:text-5xl">
+        <h3 className="mt-2 [overflow-wrap:anywhere] font-display text-3xl font-black uppercase leading-[1.05] md:text-5xl">
           {project.title}{" "}
           <em className="font-serif text-[0.9em] font-normal normal-case italic text-white/80">
             {project.accent}
           </em>
         </h3>
-        <p className="mt-4 text-sm leading-relaxed text-white/60 md:text-[15px]">
+        <p className="mt-4 max-w-4xl text-sm leading-relaxed text-white/60 md:text-[15px]">
           {project.description}
         </p>
 
@@ -157,7 +160,7 @@ function Card({ project, index }) {
               href={project.live}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-full bg-lime px-5 py-2.5 text-sm font-medium text-black transition hover:bg-white"
+              className="tap inline-flex items-center gap-1.5 rounded-full bg-lime px-5 py-2.5 text-sm font-medium text-black transition hover:bg-white"
             >
               Live Demo <ArrowUpRight size={14} />
             </a>
@@ -167,7 +170,7 @@ function Card({ project, index }) {
               href={project.github}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-full border border-white/25 px-5 py-2.5 text-sm text-white/90 transition hover:bg-white hover:text-black"
+              className="tap inline-flex items-center gap-1.5 rounded-full border border-white/25 px-5 py-2.5 text-sm text-white/90 transition hover:bg-white hover:text-black"
             >
               GitHub <ArrowUpRight size={14} />
             </a>
@@ -206,9 +209,9 @@ export default function Projects() {
     <section id="projects" className="mt-28 md:mt-44">
       <div aria-hidden className="h-2 w-full bg-lime" />
 
-      <div className="px-[3vw] pt-16 md:pt-24">
+      <div className="px-gutter pt-16 md:pt-24">
         <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
-          <h2 className="font-display text-[14vw] font-black uppercase leading-none md:text-[6vw]">
+          <h2 className="font-display text-[14vw] font-black uppercase leading-none md:text-[min(6vw,9.6rem)]">
             <span className="silver-text">Selected</span>{" "}
             <span className="font-serif font-normal normal-case italic text-white/80">
               work
@@ -223,7 +226,7 @@ export default function Projects() {
               href={githubProfile}
               target="_blank"
               rel="noopener noreferrer"
-              className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-lime px-5 py-2 text-sm font-medium text-black transition hover:bg-white"
+              className="tap mt-4 inline-flex items-center gap-1.5 rounded-full bg-lime px-5 py-2 text-sm font-medium text-black transition hover:bg-white"
             >
               All on GitHub <ArrowUpRight size={14} />
             </a>
@@ -243,7 +246,7 @@ export default function Projects() {
                 role="tab"
                 aria-selected={filter === f.id}
                 onClick={() => setFilter(f.id)}
-                className={`rounded-full border px-5 py-2 text-sm transition ${
+                className={`tap rounded-full border px-5 py-2 text-sm transition ${
                   filter === f.id
                     ? "border-lime bg-lime text-black"
                     : "border-white/20 text-white/70 hover:border-white/50 hover:text-white"
@@ -277,7 +280,7 @@ export default function Projects() {
             href={githubProfile}
             target="_blank"
             rel="noopener noreferrer"
-            className="mt-6 inline-flex items-center gap-1.5 rounded-full border border-white/25 px-5 py-2.5 text-sm text-white/90 transition hover:bg-lime hover:text-black"
+            className="tap mt-6 inline-flex items-center gap-1.5 rounded-full border border-white/25 px-5 py-2.5 text-sm text-white/90 transition hover:bg-lime hover:text-black"
           >
             Follow on GitHub <ArrowUpRight size={14} />
           </a>

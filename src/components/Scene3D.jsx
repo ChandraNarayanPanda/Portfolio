@@ -1,4 +1,5 @@
 import { useRef } from "react";
+import { useReducedMotion } from "framer-motion";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { Float } from "@react-three/drei";
 
@@ -18,10 +19,15 @@ function Shape({ position, color, scale = 1 }) {
   );
 }
 
-export default function Scene3D() {
+export default function Scene3D({ active }) {
+  const reduce = useReducedMotion();
   return (
     <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
-      <Canvas camera={{ position: [0, 0, 6], fov: 50 }} dpr={[1, 1.5]}>
+      <Canvas
+        camera={{ position: [0, 0, 6], fov: 50 }}
+        dpr={[1, 1.5]}
+        frameloop={reduce ? "demand" : active ? "always" : "never"}
+      >
         <ambientLight intensity={0.6} />
         <directionalLight position={[3, 3, 3]} intensity={1.5} />
         <Shape position={[-3, 1, 0]} color="#d4ff3a" scale={1.2} />

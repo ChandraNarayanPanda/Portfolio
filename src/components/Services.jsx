@@ -10,7 +10,7 @@ export default function Services() {
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true, amount: 0.4 }}
         transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
-        className="px-[3vw] text-right font-display text-[13vw] font-black uppercase leading-[0.9] md:text-[7vw]"
+        className="px-gutter text-right font-display text-[13vw] font-black uppercase leading-[0.9] md:text-[min(7vw,11.2rem)]"
       >
         <span className="silver-text block">What I</span>
         <span className="silver-text block opacity-70">Can do</span>
@@ -21,7 +21,7 @@ export default function Services() {
           <li key={s.title} className="border-t border-white/10 last:border-b">
             <a
               href="#projects"
-              className="group relative flex items-center gap-4 overflow-hidden px-[3vw] py-5 md:gap-8 md:py-6"
+              className="group relative flex items-center gap-4 overflow-hidden px-gutter py-5 md:gap-8 md:py-6"
             >
               <span
                 aria-hidden
@@ -34,13 +34,13 @@ export default function Services() {
                 <span className="block font-display text-sm font-black uppercase tracking-wide transition-colors duration-300 group-hover:text-black group-focus-visible:text-black group-active:text-black md:text-xl">
                   {s.title}
                 </span>
-                <span className="mt-1 hidden text-xs text-white/50 transition-colors duration-300 group-hover:text-black/70 group-focus-visible:text-black/70 md:block">
+                <span className="mt-1 block text-xs text-white/50 transition-colors duration-300 group-hover:text-black/70 group-focus-visible:text-black/70 group-active:text-black/70">
                   {s.stack}
                 </span>
               </span>
               <ArrowDownRight
                 aria-hidden
-                className="relative text-lime transition-colors duration-300 group-hover:text-black group-focus-visible:text-black group-active:text-black"
+                className="relative shrink-0 text-lime transition-colors duration-300 group-hover:text-black group-focus-visible:text-black group-active:text-black"
                 size={22}
               />
             </a>

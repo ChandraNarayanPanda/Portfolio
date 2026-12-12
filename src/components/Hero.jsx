@@ -11,11 +11,14 @@ import { ArrowDownLeft, Download } from "lucide-react";
 const ease = [0.22, 1, 0.36, 1];
 
 const HERO_SRC = "/images/hero-suit.webp";
-const ROBOT_SRC = "/images/robot-hero.webp";
+const ROBOT_SRC = "/images/robot-hero-1280.webp";
+const ROBOT_SRCSET = [768, 1280, 1920]
+  .map((w) => `/images/robot-hero-${w}.webp ${w}w`)
+  .join(", ");
 
 function Actions({ arrow, mobile }) {
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex flex-wrap items-center justify-center gap-3">
       {arrow && (
         <a
           href="#projects"
@@ -27,7 +30,7 @@ function Actions({ arrow, mobile }) {
       )}
       <a
         href="#contact"
-        className={`rounded-full border px-5 py-2.5 text-sm italic transition hover:bg-lime hover:text-black ${
+        className={`tap-text rounded-full border px-5 py-2.5 text-sm italic transition hover:bg-lime hover:text-black ${
           mobile
             ? "border-white/30 bg-black/50 text-white backdrop-blur"
             : "border-white/20 text-white/80"
@@ -38,7 +41,7 @@ function Actions({ arrow, mobile }) {
       <a
         href="/resume.pdf"
         download
-        className={`flex items-center gap-2 rounded-full px-5 py-2.5 text-sm transition hover:bg-white hover:text-black ${
+        className={`tap flex items-center gap-2 rounded-full px-5 py-2.5 text-sm transition hover:bg-white hover:text-black ${
           mobile
             ? "bg-lime font-medium text-black"
             : "border border-white/20 text-white/80 hover:bg-lime"
@@ -89,9 +92,11 @@ export default function Hero({ ready }) {
     if (reduce || !ready) return;
     if (!window.matchMedia("(hover: none)").matches) return;
     let raf;
+    let started = false;
+    let visible = true;
     const start = performance.now();
     const loop = (now) => {
-      if (touched.current) return;
+      if (touched.current || !visible) return;
       const box = boxRef.current;
       if (box) {
         const w = box.clientWidth;
@@ -104,10 +109,19 @@ export default function Hero({ ready }) {
       raf = requestAnimationFrame(loop);
     };
     const id = setTimeout(() => {
+      started = true;
       raf = requestAnimationFrame(loop);
     }, 2200);
+    /* no work (or battery) spent once the photo is scrolled away */
+    const io = new IntersectionObserver(([e]) => {
+      visible = e.isIntersecting;
+      cancelAnimationFrame(raf);
+      if (visible && started) raf = requestAnimationFrame(loop);
+    });
+    if (boxRef.current) io.observe(boxRef.current);
     return () => {
       clearTimeout(id);
+      io.disconnect();
       cancelAnimationFrame(raf);
     };
   }, [ready, reduce, mx, my, rad]);
@@ -115,7 +129,7 @@ export default function Hero({ ready }) {
   return (
     <section
       id="home"
-      className="relative h-svh min-h-[560px] overflow-hidden"
+      className="hero relative h-svh min-h-[560px] overflow-hidden"
     >
       <div aria-hidden className="spotlight absolute inset-0" />
 
@@ -137,12 +151,12 @@ export default function Hero({ ready }) {
           initial={{ opacity: 0, y: 20 }}
           animate={ready ? { opacity: 1, y: 0 } : {}}
           transition={{ duration: 0.9, ease, delay: 0.9 }}
-          className="relative z-30 mt-3 flex flex-col items-center gap-4 px-[3vw] md:flex-row md:items-start md:justify-between"
+          className="relative z-30 mt-3 flex flex-col items-center gap-4 px-edge md:flex-row md:items-start md:justify-between"
         >
-          <p className="text-center text-lg leading-snug md:max-w-[27vw] md:text-left md:text-2xl">
+          <p className="text-center text-lg leading-snug md:max-w-[27vw] md:text-left md:text-2xl short:text-lg">
             <span className="font-semibold">Aspiring Web</span>{" "}
             <span className="font-serif italic text-white/80">Developer</span>
-            <span className="mt-1 block font-serif text-base italic text-lime md:text-xl">
+            <span className="mt-1 block font-serif text-base italic text-lime md:text-xl short:text-base">
               AI/ML Enthusiast
             </span>
           </p>
@@ -155,7 +169,7 @@ export default function Hero({ ready }) {
       </div>
 
       {/* Hero photo with the robot revealed by the cursor */}
-      <div className="absolute bottom-[13vh] left-1/2 z-20 w-[88vw] max-w-[640px] -translate-x-1/2 md:bottom-[6vh] md:w-[42vw]">
+      <div className="hero-photo absolute left-1/2 z-20 -translate-x-1/2">
         <motion.div
           ref={boxRef}
           onPointerEnter={track}
@@ -176,10 +190,14 @@ export default function Hero({ ready }) {
             className="block h-auto w-full"
           />
 
-          {!reduce && (
+          {/* after the intro, so it never competes with the photo */}
+          {!reduce && ready && (
             <motion.img
               aria-hidden
               src={ROBOT_SRC}
+              srcSet={ROBOT_SRCSET}
+              sizes="(min-width: 768px) 42vw, 88vw"
+              decoding="async"
               alt=""
               className="pointer-events-none absolute inset-0 h-full w-full object-cover object-bottom"
               style={{ WebkitMaskImage: mask, maskImage: mask }}
@@ -199,7 +217,7 @@ export default function Hero({ ready }) {
         initial={{ opacity: 0, y: 20 }}
         animate={ready ? { opacity: 1, y: 0 } : {}}
         transition={{ duration: 0.9, ease, delay: 1.2 }}
-        className="absolute inset-x-0 bottom-[4vh] z-30 flex justify-center px-[3vw] md:hidden"
+        className="absolute inset-x-0 bottom-[max(4svh,env(safe-area-inset-bottom,0px))] z-30 flex justify-center px-edge md:hidden"
       >
         <Actions mobile />
       </motion.div>

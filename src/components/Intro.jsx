@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   motion,
-  useInView,
   useMotionValue,
   useReducedMotion,
   useScroll,
@@ -71,6 +70,7 @@ function Word({ children, bold, progress, range }) {
   const opacity = useTransform(progress, range, [0.15, 1]);
   return (
     <motion.span
+      aria-hidden
       style={{ opacity }}
       className={`mr-[0.28em] inline-block ${bold ? "font-semibold text-white" : ""}`}
     >
@@ -79,7 +79,7 @@ function Word({ children, bold, progress, range }) {
   );
 }
 
-const paraClass = "text-base leading-relaxed text-white/80 md:text-lg";
+const paraClass = "max-w-[85rem] text-base leading-relaxed text-white/80 md:text-lg";
 
 function RevealText() {
   const ref = useRef(null);
@@ -89,6 +89,7 @@ function RevealText() {
   });
   return (
     <p ref={ref} className={paraClass}>
+      <span className="sr-only">{plain}</span>
       {words.map((item, i) => (
         <Word
           key={i}
@@ -106,9 +107,11 @@ function RevealText() {
 function PlainText() {
   return (
     <p className={paraClass}>
+      <span className="sr-only">{plain}</span>
       {words.map((item, i) => (
         <span
           key={i}
+          aria-hidden
           className={`mr-[0.28em] inline-block ${item.bold ? "font-semibold text-white" : ""}`}
         >
           {item.w}
@@ -124,7 +127,7 @@ function SpeakingText({ active }) {
     <p className={paraClass} aria-live="off">
       {words.map((item, i) => {
         const state =
-          i < active ? "text-white/90" : i === active ? "text-lime" : "text-white/30";
+          i < active ? "text-white/90" : i === active ? "text-lime" : "text-white/50";
         return (
           <span
             key={i}
@@ -142,13 +145,10 @@ function SpeakingText({ active }) {
 
 function pickVoice() {
   const list = window.speechSynthesis.getVoices();
-  return (
-    list.find((v) => v.lang === "en-IN") ||
-    list.find((v) => v.lang === "en-GB") ||
-    list.find((v) => v.lang === "en-US") ||
-    list.find((v) => v.lang.startsWith("en")) ||
-    null
-  );
+  /* Android reports "en_IN", everything else "en-IN" */
+  const find = (code) =>
+    list.find((v) => v.lang.replace("_", "-").startsWith(code));
+  return find("en-IN") || find("en-GB") || find("en-US") || find("en") || null;
 }
 
 export default function Intro() {
@@ -174,7 +174,6 @@ export default function Intro() {
   const ringOpacity = useTransform(level, [0, 1], [0.25, 0.9]);
 
   const sectionRef = useRef(null);
-  const inView = useInView(sectionRef, { amount: 0.1 });
 
   const finish = useCallback(() => {
     setPlaying(false);
@@ -301,18 +300,28 @@ export default function Intro() {
 
   /* stop when the visitor scrolls away */
   useEffect(() => {
-    if (!inView && playing) stop();
-  }, [inView, playing, stop]);
+    if (!playing || !sectionRef.current) return;
+    const io = new IntersectionObserver(
+      ([e]) => {
+        if (!e.isIntersecting) stop();
+      },
+      { threshold: 0.1 }
+    );
+    io.observe(sectionRef.current);
+    return () => io.disconnect();
+  }, [playing, stop]);
 
   /* warm up the browser voice list, and stop on leaving the page */
   useEffect(() => {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
-    window.speechSynthesis.getVoices();
-    const warm = () => window.speechSynthesis.getVoices();
-    window.speechSynthesis.addEventListener("voiceschanged", warm);
+    const synth = window.speechSynthesis;
+    const warm = () => synth.getVoices();
+    warm();
+    /* older Safari and some in-app browsers have no events on this object */
+    synth.addEventListener?.("voiceschanged", warm);
     return () => {
-      window.speechSynthesis.removeEventListener("voiceschanged", warm);
-      window.speechSynthesis.cancel();
+      synth.removeEventListener?.("voiceschanged", warm);
+      synth.cancel();
       if (audioRef.current) audioRef.current.pause();
     };
   }, []);
@@ -321,9 +330,9 @@ export default function Intro() {
     <section
       id="about"
       ref={sectionRef}
-      className="relative mt-24 overflow-x-clip px-[3vw] md:mt-36"
+      className="relative mt-24 overflow-x-clip px-gutter md:mt-36"
     >
-      <h2 className="font-display text-[14vw] font-black uppercase leading-[0.9] md:text-[7vw]">
+      <h2 className="font-display text-[14vw] font-black uppercase leading-[0.9] md:text-[min(7vw,11.2rem)]">
         <span className="silver-text">About</span>{" "}
         <span className="font-serif font-normal normal-case italic text-white/80">
           me
@@ -367,6 +376,9 @@ export default function Intro() {
               ) : (
                 <img
                   src="/images/intro-casual.webp"
+                  srcSet="/images/intro-casual-480.webp 480w, /images/intro-casual-800.webp 800w, /images/intro-casual.webp 1200w"
+                  sizes="(min-width: 768px) 380px, 340px"
+                  decoding="async"
                   alt="Portrait of Chandra Narayan Panda"
                   width="1200"
                   height="1607"
@@ -406,7 +418,7 @@ export default function Intro() {
 
         {/* Name + intro text, on the right */}
         <div className="min-w-0">
-          <p className="text-sm uppercase tracking-[0.25em] text-white/45">
+          <p className="text-sm uppercase tracking-[0.25em] text-white/50">
             Hello, I'm
           </p>
 
@@ -425,7 +437,7 @@ export default function Intro() {
                   transition: { duration: 1.6, ease: "easeInOut" },
                 },
               }}
-              className="mt-2 text-balance py-3 font-hand text-[15vw] font-semibold leading-[1.05] text-[#ece8df] md:text-[5.6vw]"
+              className="mt-2 text-balance py-3 font-hand text-[15vw] font-semibold leading-[1.05] text-[#ece8df] md:text-[min(5.6vw,9rem)]"
             >
               Chandra Narayan Panda
             </motion.h3>
@@ -475,7 +487,7 @@ export default function Intro() {
       <ul className="mt-14 grid gap-6 border-t border-white/10 pt-8 sm:grid-cols-2 md:grid-cols-4">
         {facts.map((f) => (
           <li key={f.label}>
-            <span className="block text-xs uppercase tracking-wider text-white/45">
+            <span className="block text-xs uppercase tracking-wider text-white/50">
               {f.label}
             </span>
             <span className="mt-2 block text-sm text-white/80">{f.value}</span>

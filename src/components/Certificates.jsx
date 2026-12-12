@@ -23,7 +23,7 @@ function Ticket({ cert, index, onOpen }) {
       viewport={{ once: true, amount: 0.2 }}
       transition={{ duration: 0.8, ease, delay: (index % 2) * 0.08 }}
       onMouseMove={onMove}
-      className={`group relative overflow-hidden rounded-2xl border border-white/10 bg-[#0b0b0b] transition-colors duration-300 hover:border-lime/40 ${
+      className={`group @container relative overflow-hidden rounded-2xl border border-white/10 bg-[#0b0b0b] transition-colors duration-300 hover:border-lime/40 ${
         featured ? "md:col-span-2" : ""
       }`}
     >
@@ -44,7 +44,11 @@ function Ticket({ cert, index, onOpen }) {
       {/* big outlined number */}
       <span
         aria-hidden
-        className="pointer-events-none absolute right-5 top-3 select-none font-display text-6xl font-black leading-none md:right-[calc(13rem+1.25rem)] md:text-8xl"
+        className={`pointer-events-none absolute right-5 top-3 select-none font-display text-6xl font-black leading-none @[560px]:text-8xl ${
+          featured
+            ? "@[560px]:right-[calc(13rem+1.25rem)] @[800px]:right-[calc(18rem+1.25rem)]"
+            : "@[560px]:right-[calc(13rem+1.25rem)]"
+        }`}
         style={{
           WebkitTextStroke: "1px rgba(255,255,255,0.08)",
           color: "transparent",
@@ -53,15 +57,16 @@ function Ticket({ cert, index, onOpen }) {
         {String(index + 1).padStart(2, "0")}
       </span>
 
+      {/* side by side only when the ticket itself is wide enough for it */}
       <div
         className={`relative grid ${
           featured
-            ? "md:grid-cols-[minmax(0,1fr)_18rem]"
-            : "md:grid-cols-[minmax(0,1fr)_13rem]"
+            ? "@[560px]:grid-cols-[minmax(0,1fr)_13rem] @[800px]:grid-cols-[minmax(0,1fr)_18rem]"
+            : "@[560px]:grid-cols-[minmax(0,1fr)_13rem]"
         }`}
       >
         {/* main part */}
-        <div className="flex flex-col p-6 md:p-8">
+        <div className="flex min-w-0 flex-col p-6 @[560px]:p-8">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs font-semibold uppercase tracking-[0.2em] text-lime">
               {cert.issuer}
@@ -73,7 +78,7 @@ function Ticket({ cert, index, onOpen }) {
 
           <h3
             className={`mt-4 font-display font-black uppercase leading-[1.05] ${
-              featured ? "text-3xl md:text-5xl" : "text-2xl md:text-3xl"
+              featured ? "text-2xl @[330px]:text-3xl @[800px]:text-5xl" : "text-2xl @[560px]:text-3xl"
             }`}
           >
             {cert.short}
@@ -96,7 +101,8 @@ function Ticket({ cert, index, onOpen }) {
           <button
             type="button"
             onClick={() => onOpen(cert)}
-            className="mt-auto inline-flex w-fit items-center gap-1.5 rounded-full border border-white/25 px-5 py-2.5 text-sm text-white/90 transition hover:border-lime hover:bg-lime hover:text-black"
+            aria-label={`View certificate: ${cert.title}`}
+            className="tap mt-auto inline-flex w-fit items-center gap-1.5 rounded-full border border-white/25 px-5 py-2.5 text-sm text-white/90 transition hover:border-lime hover:bg-lime hover:text-black"
             style={{ marginTop: "1.5rem" }}
           >
             View certificate <ArrowUpRight size={14} />
@@ -104,14 +110,14 @@ function Ticket({ cert, index, onOpen }) {
         </div>
 
         {/* tear-off stub */}
-        <div className="relative border-t border-dashed border-white/20 bg-white/[0.02] p-5 md:border-l md:border-t-0">
+        <div className="relative border-t border-dashed border-white/20 bg-white/[0.02] p-5 @[560px]:border-l @[560px]:border-t-0">
           <span
             aria-hidden
             className="absolute -left-3 -top-3 size-6 rounded-full border border-white/10 bg-black"
           />
           <span
             aria-hidden
-            className="absolute -right-3 -top-3 size-6 rounded-full border border-white/10 bg-black md:-bottom-3 md:-left-3 md:right-auto md:top-auto"
+            className="absolute -right-3 -top-3 size-6 rounded-full border border-white/10 bg-black @[560px]:-bottom-3 @[560px]:-left-3 @[560px]:right-auto @[560px]:top-auto"
           />
 
           <button
@@ -122,6 +128,9 @@ function Ticket({ cert, index, onOpen }) {
           >
             <img
               src={cert.image}
+              srcSet={`${cert.image.replace(".webp", "-640.webp")} 640w, ${cert.image} 1100w`}
+              sizes="(min-width: 1280px) 250px, (min-width: 768px) 46vw, 94vw"
+              decoding="async"
               alt=""
               loading="lazy"
               className="aspect-[16/10] w-full object-cover object-top transition duration-500 group-hover:scale-105"
@@ -130,14 +139,14 @@ function Ticket({ cert, index, onOpen }) {
 
           <dl className="mt-4 space-y-3">
             <div>
-              <dt className="text-[10px] uppercase tracking-wider text-white/40">
+              <dt className="text-[10px] uppercase tracking-wider text-white/50">
                 Issued
               </dt>
               <dd className="mt-1 text-sm text-white/85">{cert.date}</dd>
             </div>
             {cert.valid && (
               <div>
-                <dt className="text-[10px] uppercase tracking-wider text-white/40">
+                <dt className="text-[10px] uppercase tracking-wider text-white/50">
                   Validity
                 </dt>
                 <dd className="mt-1 text-sm text-white/85">{cert.valid}</dd>
@@ -145,7 +154,7 @@ function Ticket({ cert, index, onOpen }) {
             )}
             {cert.id && (
               <div>
-                <dt className="text-[10px] uppercase tracking-wider text-white/40">
+                <dt className="text-[10px] uppercase tracking-wider text-white/50">
                   Credential ID
                 </dt>
                 <dd className="mt-1 break-all font-mono text-[11px] text-white/70">
@@ -160,7 +169,7 @@ function Ticket({ cert, index, onOpen }) {
               href={cert.verify}
               target="_blank"
               rel="noopener noreferrer"
-              className="mt-4 inline-flex items-center gap-1 text-sm text-lime transition hover:text-white"
+              className="tap mt-4 inline-flex items-center gap-1 text-sm text-lime transition hover:text-white"
             >
               Verify online <ArrowUpRight size={14} />
             </a>
@@ -176,14 +185,14 @@ export default function Certificates() {
   const close = useCallback(() => setOpen(null), []);
 
   return (
-    <section id="certificates" className="mt-28 px-[3vw] md:mt-44">
+    <section id="certificates" className="mt-28 px-gutter md:mt-44">
       <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
         <motion.h2
           initial={{ opacity: 0, y: 40 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.4 }}
           transition={{ duration: 0.9, ease }}
-          className="font-display text-[12vw] font-black uppercase leading-[0.95] md:text-[6vw]"
+          className="font-display text-[12vw] font-black uppercase leading-[0.95] md:text-[min(6vw,9.6rem)]"
         >
           <span className="silver-text">Certified</span>{" "}
           <span className="font-serif font-normal normal-case italic text-white/80">

@@ -25,13 +25,13 @@ export default function Experience() {
   const close = useCallback(() => setOpen(null), []);
 
   return (
-    <section id="experience" className="mt-28 px-[3vw] md:mt-44">
+    <section id="experience" className="mt-28 px-gutter md:mt-44">
       <motion.h2
         initial={{ opacity: 0, y: 40 }}
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true, amount: 0.4 }}
         transition={{ duration: 0.9, ease }}
-        className="font-display text-[12vw] font-black uppercase leading-[0.95] md:text-[6vw]"
+        className="font-display text-[12vw] font-black uppercase leading-[0.95] md:text-[min(6vw,9.6rem)]"
       >
         <span className="silver-text">Hands-on</span>{" "}
         <span className="font-serif font-normal normal-case italic text-white/80">
@@ -74,7 +74,7 @@ export default function Experience() {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, amount: 0.25 }}
               transition={{ duration: 0.8, ease, delay: i * 0.05 }}
-              className="rounded-2xl border border-white/10 bg-white/[0.04] p-6 backdrop-blur md:ml-10 md:p-8"
+              className="rounded-2xl border border-white/10 bg-white/[0.04] p-6 md:ml-10 md:p-8"
             >
               <span className="inline-block rounded-full border border-lime/40 px-3 py-0.5 text-[10px] uppercase tracking-wider text-lime">
                 {e.type}
@@ -90,7 +90,7 @@ export default function Experience() {
 
               <ul className="mt-5 space-y-2 text-sm leading-relaxed text-white/65">
                 {e.points.map((p) => (
-                  <li key={p} className="flex gap-3">
+                  <li key={p} className="flex max-w-5xl gap-3">
                     <span
                       aria-hidden
                       className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-lime"
@@ -120,7 +120,7 @@ export default function Experience() {
                       key={d.image}
                       type="button"
                       onClick={() => setOpen({ image: d.image, title: d.title })}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-white/25 px-5 py-2.5 text-sm text-white/90 transition hover:border-lime hover:bg-lime hover:text-black"
+                      className="tap inline-flex items-center gap-1.5 rounded-full border border-white/25 px-5 py-2.5 text-sm text-white/90 transition hover:border-lime hover:bg-lime hover:text-black"
                     >
                       {d.label} <ArrowUpRight size={14} />
                     </button>

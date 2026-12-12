@@ -9,7 +9,7 @@ export default function CustomCursor() {
   const [big, setBig] = useState(false);
   const [enabled] = useState(
     () =>
-      window.matchMedia("(pointer: fine)").matches &&
+      window.matchMedia("(hover: hover) and (pointer: fine)").matches &&
       !window.matchMedia("(prefers-reduced-motion: reduce)").matches
   );
 
@@ -18,9 +18,9 @@ export default function CustomCursor() {
     const move = (e) => {
       x.set(e.clientX);
       y.set(e.clientY);
-      setBig(Boolean(e.target.closest("a, button")));
+      setBig(Boolean(e.target.closest?.("a, button")));
     };
-    window.addEventListener("mousemove", move);
+    window.addEventListener("mousemove", move, { passive: true });
     return () => window.removeEventListener("mousemove", move);
   }, [enabled, x, y]);
 

@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Download, Menu, X } from "lucide-react";
 import { navLinks } from "../data/content";
+import useScrollLock from "../useScrollLock";
 
 const ease = [0.22, 1, 0.36, 1];
 
@@ -9,6 +10,7 @@ export default function Navbar({ ready }) {
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [active, setActive] = useState("#home");
+  const toggleRef = useRef(null);
 
   /* blurred background once you leave the top */
   useEffect(() => {
@@ -36,18 +38,28 @@ export default function Navbar({ ready }) {
     return () => io.disconnect();
   }, []);
 
-  /* mobile menu: Esc closes it, page does not scroll behind it */
+  /* mobile menu: Esc closes it, and the page behind it cannot be scrolled
+     or tabbed into */
+  useScrollLock(open);
   useEffect(() => {
     if (!open) return;
     const onKey = (e) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      toggleRef.current?.focus();
     };
+    /* rotating or resizing to the desktop layout hides the menu, so close it */
+    const desktop = window.matchMedia("(min-width: 64rem)");
+    const onDesktop = (e) => e.matches && setOpen(false);
+    const behind = document.querySelectorAll("main, footer");
+
     window.addEventListener("keydown", onKey);
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    desktop.addEventListener("change", onDesktop);
+    behind.forEach((el) => (el.inert = true));
     return () => {
       window.removeEventListener("keydown", onKey);
-      document.body.style.overflow = prev;
+      desktop.removeEventListener("change", onDesktop);
+      behind.forEach((el) => (el.inert = false));
     };
   }, [open]);
 
@@ -57,7 +69,7 @@ export default function Navbar({ ready }) {
         initial={{ opacity: 0 }}
         animate={{ opacity: ready ? 1 : 0 }}
         transition={{ duration: 0.8, delay: 0.8 }}
-        className={`fixed inset-x-0 top-0 z-50 flex items-center justify-between px-[3vw] py-4 transition-colors duration-300 md:py-5 ${
+        className={`fixed inset-x-0 top-0 z-50 flex items-center justify-between px-edge pb-4 pt-[calc(1rem+env(safe-area-inset-top,0px))] transition-colors duration-300 md:pb-5 md:pt-[calc(1.25rem+env(safe-area-inset-top,0px))] ${
           scrolled || open
             ? "border-b border-white/5 bg-black/70 backdrop-blur-md"
             : "bg-black/60 backdrop-blur md:bg-transparent md:backdrop-blur-none"
@@ -66,7 +78,7 @@ export default function Navbar({ ready }) {
         <a
           href="#home"
           onClick={() => setOpen(false)}
-          className="relative z-50 font-display text-sm font-black tracking-[0.2em]"
+          className="tap-text relative z-50 -my-3 py-3 font-display text-sm font-black tracking-[0.2em]"
         >
           CHANDRA
         </a>
@@ -77,7 +89,7 @@ export default function Navbar({ ready }) {
               key={l.href}
               href={l.href}
               aria-current={active === l.href ? "true" : undefined}
-              className={`text-[11px] font-medium uppercase tracking-wider transition hover:text-lime ${
+              className={`-my-3.5 py-3.5 text-[11px] font-medium uppercase tracking-wider transition hover:text-lime ${
                 active === l.href ? "text-lime" : "text-white/85"
               }`}
             >
@@ -87,6 +99,7 @@ export default function Navbar({ ready }) {
         </nav>
 
         <button
+          ref={toggleRef}
           type="button"
           aria-label={open ? "Close menu" : "Open menu"}
           aria-expanded={open}
@@ -108,9 +121,11 @@ export default function Navbar({ ready }) {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.25 }}
-            className="fixed inset-0 z-40 flex flex-col justify-center bg-black/95 px-[6vw] pb-10 pt-24 backdrop-blur-md lg:hidden"
+            className="fixed inset-0 z-40 flex flex-col overflow-y-auto overscroll-contain bg-black/95 px-[max(6vw,env(safe-area-inset-left,0px),env(safe-area-inset-right,0px))] pb-[max(2.5rem,env(safe-area-inset-bottom,0px))] pt-[calc(6rem+env(safe-area-inset-top,0px))] backdrop-blur-md lg:hidden short:pb-6 short:pt-20"
           >
-            <ul>
+            {/* auto margins centre the list but, unlike justify-center, let it
+                scroll from the top when it is taller than the screen */}
+            <ul className="mt-auto short:grid short:grid-cols-2 short:gap-x-8">
               {navLinks.map((l, i) => (
                 <motion.li
                   key={l.href}
@@ -121,13 +136,13 @@ export default function Navbar({ ready }) {
                   <a
                     href={l.href}
                     onClick={() => setOpen(false)}
-                    className="flex items-baseline gap-4 py-2.5"
+                    className="flex items-baseline gap-4 py-2.5 short:py-2"
                   >
                     <span className="text-xs tabular-nums text-lime">
                       {String(i + 1).padStart(2, "0")}
                     </span>
                     <span
-                      className={`font-display text-[8vw] font-black uppercase leading-tight sm:text-5xl ${
+                      className={`font-display text-[8vw] font-black uppercase leading-tight sm:text-5xl short:text-2xl ${
                         active === l.href ? "text-lime" : "silver-text"
                       }`}
                     >
@@ -144,7 +159,7 @@ export default function Navbar({ ready }) {
               initial={{ opacity: 0, y: 24 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5, ease, delay: 0.45 }}
-              className="mt-8 inline-flex w-fit items-center gap-2 rounded-full bg-lime px-6 py-3 text-sm font-medium text-black"
+              className="mb-auto mt-8 inline-flex w-fit shrink-0 items-center gap-2 short:mt-4 rounded-full bg-lime px-6 py-3 text-sm font-medium text-black"
             >
               <Download size={14} /> Resume
             </motion.a>

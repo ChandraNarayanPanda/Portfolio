@@ -1,5 +1,42 @@
 @import "tailwindcss";
 
+/* ---------- fonts (same families as before, served from this site) ---------- */
+@font-face {
+  font-family: "Archivo";
+  font-style: normal;
+  font-weight: 800 900;
+  font-display: swap;
+  src: url("./assets/fonts/archivo-latin.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Caveat";
+  font-style: normal;
+  font-weight: 500 600;
+  font-display: swap;
+  src: url("./assets/fonts/caveat-latin.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 300 600;
+  font-display: swap;
+  src: url("./assets/fonts/inter-latin.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Instrument Serif";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./assets/fonts/instrument-serif-latin.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Instrument Serif";
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./assets/fonts/instrument-serif-italic-latin.woff2") format("woff2");
+}
+
 @theme {
   --color-lime: #c6ff00;
   --font-display: "Archivo", "Arial Black", sans-serif;
@@ -8,11 +45,69 @@
   --font-hand: "Caveat", "Segoe Script", cursive;
 }
 
+/* phones held sideways and other very short windows */
+@custom-variant short (@media (max-height: 500px));
+
+/* full-bleed side padding that also clears notches */
+@utility px-edge {
+  padding-inline: max(
+    3vw,
+    env(safe-area-inset-left, 0px),
+    env(safe-area-inset-right, 0px)
+  );
+}
+
+/* section side padding: 3vw as designed; beyond a 2560px screen the
+   content stops growing and stays centred */
+@utility px-gutter {
+  padding-inline: max(
+    3vw,
+    (100% - 2406px) / 2,
+    env(safe-area-inset-left, 0px),
+    env(safe-area-inset-right, 0px)
+  );
+}
+
+/* 44px touch target, on touch screens only (mouse layout is unchanged) */
+@utility tap {
+  @media (pointer: coarse) {
+    min-height: 2.75rem;
+  }
+}
+
+/* same, for plain text links */
+@utility tap-text {
+  @media (pointer: coarse) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+  }
+}
+
 html {
   background: #000;
   color-scheme: dark;
   scroll-behavior: smooth;
-  scroll-padding-top: 4.5rem;
+  /* Safari treats the headings' slide-in as a layout change and moves the
+     page 40px off the section a link points to. Images reserve their space,
+     so nothing here needs scroll anchoring. */
+  overflow-anchor: none;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  scroll-padding-top: calc(5rem + env(safe-area-inset-top, 0px));
+}
+
+/* matches the height of the fixed header at each size */
+@media (min-width: 48rem) {
+  html {
+    scroll-padding-top: calc(5.5rem + env(safe-area-inset-top, 0px));
+  }
+}
+
+@media (min-width: 64rem) {
+  html {
+    scroll-padding-top: calc(4.5rem + env(safe-area-inset-top, 0px));
+  }
 }
 
 body {
@@ -21,7 +116,8 @@ body {
   color: #fff;
   font-family: var(--font-body);
   -webkit-font-smoothing: antialiased;
-  overflow-x: hidden;
+  /* only matters when a visitor enlarges the text a lot */
+  overflow-wrap: break-word;
 }
 
 .silver-text {
@@ -51,10 +147,39 @@ body {
   outline-offset: 3px;
 }
 
+/* ---------- hero photo ---------- */
+/* Sized from the hero's own height (cqh) as well as the width, so the photo
+   always sits under the tagline instead of covering it. */
+.hero {
+  container-type: size;
+}
+
+.hero-photo {
+  bottom: 13cqh;
+  width: min(88vw, 640px, 70cqh - 15vw - 4.25rem);
+}
+
+@media (min-width: 48rem) {
+  .hero-photo {
+    bottom: 6cqh;
+    /* 640px at 1920x1080; grows in step with the headline on bigger screens */
+    width: min(42vw, max(640px, min(33.3vw, 59cqh)));
+  }
+}
+
+/* upright tablets: there is height to spare, so let the photo fill it */
+@media (min-width: 48rem) and (orientation: portrait) {
+  .hero-photo {
+    width: min(66vw, 760px);
+  }
+}
+
 /* ---------- skills marquee ---------- */
 .marquee-track {
   display: flex;
+  flex-shrink: 0;
   width: max-content;
+  white-space: nowrap;
   animation: marquee 50s linear infinite;
 }
 
@@ -67,7 +192,7 @@ body {
     transform: translateX(0);
   }
   to {
-    transform: translateX(-50%);
+    transform: translateX(-33.3333%);
   }
 }
 
@@ -167,7 +292,22 @@ body {
     scroll-behavior: auto;
   }
 
+  /* no movement, so show every skill once and let the row wrap */
   .marquee-track {
+    animation: none;
+    flex-shrink: 1;
+    flex-wrap: wrap;
+    justify-content: center;
+    row-gap: 1rem;
+    width: 100%;
+  }
+
+  .marquee-copy {
+    display: none;
+  }
+
+  .animate-pulse,
+  .animate-ping {
     animation: none;
   }
 

@@ -9,10 +9,10 @@ export default function Preloader({ onDone }) {
 
   useEffect(() => {
     let timeout;
-    let step = 0;
+    const start = performance.now();
     const tick = setInterval(() => {
-      step += 0.3;
-      const solved = Math.floor(step);
+      /* by the clock, not by ticks, so a slow phone does not wait longer */
+      const solved = Math.floor((performance.now() - start) * 0.006);
       setText(
         WORD.split("")
           .map((ch, i) =>

@@ -24,18 +24,18 @@ function LinkedinIcon() {
   );
 }
 
+const indiaTime = () =>
+  new Intl.DateTimeFormat("en-IN", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+    timeZone: "Asia/Kolkata",
+  }).format(new Date());
+
 function useIndiaTime() {
-  const [time, setTime] = useState("");
+  const [time, setTime] = useState(indiaTime);
   useEffect(() => {
-    const get = () =>
-      new Intl.DateTimeFormat("en-IN", {
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: true,
-        timeZone: "Asia/Kolkata",
-      }).format(new Date());
-    setTime(get());
-    const id = setInterval(() => setTime(get()), 30000);
+    const id = setInterval(() => setTime(indiaTime()), 30000);
     return () => clearInterval(id);
   }, []);
   return time;
@@ -46,7 +46,7 @@ export default function Footer() {
   const links = navLinks.filter((l) => l.href !== "#home");
 
   return (
-    <footer className="relative isolate mt-28 overflow-hidden border-t border-white/10 px-[3vw] pt-16 md:mt-44 md:pt-24">
+    <footer className="relative isolate mt-28 overflow-hidden border-t border-white/10 px-gutter pt-16 md:mt-44 md:pt-24">
       {/* soft lime glow */}
       <div
         aria-hidden
@@ -61,7 +61,7 @@ export default function Footer() {
         transition={{ duration: 0.9, ease }}
         className="flex flex-col gap-8 md:flex-row md:items-end md:justify-between"
       >
-        <h2 className="font-display text-[11vw] font-black uppercase leading-[0.95] md:text-[5vw]">
+        <h2 className="font-display text-[10vw] font-black uppercase leading-[0.95] md:text-[min(5vw,8rem)]">
           <span className="silver-text block pb-[0.08em]">Have an opportunity?</span>
           <span className="block pb-[0.08em] font-serif font-normal normal-case italic text-lime">
             Let's build something together.
@@ -88,13 +88,13 @@ export default function Footer() {
       {/* columns */}
       <div className="mt-14 grid gap-10 border-t border-white/10 pt-10 sm:grid-cols-2 md:mt-20 md:grid-cols-3">
         <div>
-          <p className="text-xs uppercase tracking-wider text-white/40">Navigate</p>
-          <ul className="mt-4 grid grid-cols-2 gap-x-6 gap-y-2">
+          <p className="text-xs uppercase tracking-wider text-white/50">Navigate</p>
+          <ul className="mt-4 grid grid-cols-2 gap-x-6 gap-y-2 pointer-coarse:gap-y-0">
             {links.map((n) => (
               <li key={n.href}>
                 <a
                   href={n.href}
-                  className="text-lg text-white/80 transition hover:text-lime"
+                  className="tap-text text-lg text-white/80 transition hover:text-lime"
                 >
                   {n.label}
                 </a>
@@ -104,7 +104,7 @@ export default function Footer() {
         </div>
 
         <div>
-          <p className="text-xs uppercase tracking-wider text-white/40">Connect</p>
+          <p className="text-xs uppercase tracking-wider text-white/50">Connect</p>
           <div className="mt-4 flex items-center gap-3">
             <a
               href={contact.github}
@@ -130,14 +130,14 @@ export default function Footer() {
           </div>
           <a
             href={`mailto:${contact.email}`}
-            className="mt-5 block break-all text-sm text-white/60 transition hover:text-lime"
+            className="tap-text mt-5 block break-all text-sm text-white/60 transition hover:text-lime"
           >
             {contact.email}
           </a>
         </div>
 
         <div>
-          <p className="text-xs uppercase tracking-wider text-white/40">Based in</p>
+          <p className="text-xs uppercase tracking-wider text-white/50">Based in</p>
           <p className="mt-4 text-lg text-white/80">{contact.location}</p>
           {time && (
             <p className="mt-2 inline-flex items-center gap-2 text-sm text-white/60">
@@ -183,14 +183,14 @@ export default function Footer() {
       </svg>
 
       {/* bottom bar */}
-      <div className="mt-6 flex flex-col gap-4 border-t border-white/10 py-8 text-xs text-white/50 md:flex-row md:items-center md:justify-between">
+      <div className="mt-6 flex flex-col gap-4 border-t border-white/10 pb-[max(2rem,env(safe-area-inset-bottom,0px))] pt-8 text-xs text-white/50 md:flex-row md:items-center md:justify-between">
         <p>
           © {new Date().getFullYear()} Chandra Narayan Panda. Built with React,
           Tailwind CSS and Framer Motion.
         </p>
         <a
           href="#home"
-          className="inline-flex w-fit items-center gap-2 rounded-full border border-white/20 px-4 py-2 transition hover:border-lime hover:bg-lime hover:text-black"
+          className="tap inline-flex w-fit items-center gap-2 rounded-full border border-white/20 px-4 py-2 transition hover:border-lime hover:bg-lime hover:text-black"
         >
           Back to top <ArrowUp size={14} />
         </a>
