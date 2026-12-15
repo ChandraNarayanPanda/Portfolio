@@ -25,7 +25,7 @@ export default function Experience() {
   const close = useCallback(() => setOpen(null), []);
 
   return (
-    <section id="experience" className="mt-28 px-gutter md:mt-44">
+    <section id="experience" className="mt-28 bg-gradient-to-b from-olive/60 via-olive/20 to-transparent px-gutter pt-16 md:mt-44 md:pt-24">
       <motion.h2
         initial={{ opacity: 0, y: 40 }}
         whileInView={{ opacity: 1, y: 0 }}

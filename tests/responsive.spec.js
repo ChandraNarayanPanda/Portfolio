@@ -161,7 +161,10 @@ test.describe("navigation", () => {
   const expectAt = async (page, hash) => {
     const gap = () =>
       page.evaluate((h) => {
-        const target = document.querySelector(h).getBoundingClientRect().top;
+        const el = document.querySelector(h);
+        /* after a reload the app may not have drawn the section yet: keep waiting */
+        if (!el) return -1;
+        const target = el.getBoundingClientRect().top;
         const end =
           window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
         return end && target > 0 ? 64 : Math.round(target);

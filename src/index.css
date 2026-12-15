@@ -38,7 +38,18 @@
 }
 
 @theme {
-  --color-lime: #c6ff00;
+  /* palette: #0F1F17 #1E3A2E #3E5A3F #6B7F67 #C7CBB8 #3D4337 */
+  --color-ink: #0f1f17;
+  --color-pine: #1e3a2e;
+  --color-moss: #3e5a3f;
+  --color-sage: #6b7f67;
+  --color-cream: #c7cbb8;
+  --color-olive: #3d4337;
+  /* the site's existing colour names now point at the palette */
+  --color-lime: #c7cbb8;
+  --color-black: #0f1f17;
+  /* main text: a lighter step of the cream so long text stays easy to read */
+  --color-white: #eef0e7;
   --font-display: "Archivo", "Arial Black", sans-serif;
   --font-serif: "Instrument Serif", Georgia, serif;
   --font-body: "Inter", system-ui, sans-serif;
@@ -85,7 +96,7 @@
 }
 
 html {
-  background: #000;
+  background: #0f1f17;
   color-scheme: dark;
   scroll-behavior: smooth;
   /* Safari treats the headings' slide-in as a layout change and moves the
@@ -112,8 +123,8 @@ html {
 
 body {
   margin: 0;
-  background: #000;
-  color: #fff;
+  background: #0f1f17;
+  color: #eef0e7;
   font-family: var(--font-body);
   -webkit-font-smoothing: antialiased;
   /* only matters when a visitor enlarges the text a lot */
@@ -121,7 +132,7 @@ body {
 }
 
 .silver-text {
-  background: linear-gradient(180deg, #ffffff 15%, #9aa1ae 60%, #4b5262 100%);
+  background: linear-gradient(180deg, #eef0e7 15%, #c7cbb8 55%, #6b7f67 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -136,8 +147,8 @@ body {
 .spotlight {
   background: radial-gradient(
     circle at 50% 45%,
-    rgba(255, 255, 255, 0.07) 0,
-    rgba(255, 255, 255, 0.03) 28%,
+    rgba(107, 127, 103, 0.22) 0,
+    rgba(62, 90, 63, 0.1) 28%,
     transparent 55%
   );
 }
@@ -209,7 +220,7 @@ body {
   height: 40vw;
   min-width: 260px;
   min-height: 260px;
-  background: var(--color-lime);
+  background: #3e5a3f;
   top: -10%;
   left: -10%;
   animation: float-a 14s ease-in-out infinite alternate;
@@ -220,7 +231,7 @@ body {
   height: 35vw;
   min-width: 240px;
   min-height: 240px;
-  background: #7c5cff;
+  background: #6b7f67;
   bottom: -10%;
   right: -5%;
   animation: float-b 18s ease-in-out infinite alternate;
@@ -245,7 +256,7 @@ body {
   right: 0;
   height: 3px;
   background: var(--color-lime);
-  box-shadow: 0 0 18px 4px rgba(198, 255, 0, 0.7);
+  box-shadow: 0 0 18px 4px rgba(199, 203, 184, 0.6);
   pointer-events: none;
   opacity: 0;
 }

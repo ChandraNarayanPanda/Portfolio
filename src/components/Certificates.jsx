@@ -23,7 +23,7 @@ function Ticket({ cert, index, onOpen }) {
       viewport={{ once: true, amount: 0.2 }}
       transition={{ duration: 0.8, ease, delay: (index % 2) * 0.08 }}
       onMouseMove={onMove}
-      className={`group @container relative overflow-hidden rounded-2xl border border-white/10 bg-[#0b0b0b] transition-colors duration-300 hover:border-lime/40 ${
+      className={`group @container relative overflow-hidden rounded-2xl border border-white/10 bg-pine/40 transition-colors duration-300 hover:border-lime/40 ${
         featured ? "md:col-span-2" : ""
       }`}
     >
@@ -33,7 +33,7 @@ function Ticket({ cert, index, onOpen }) {
         className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-500 group-hover:opacity-100"
         style={{
           background:
-            "radial-gradient(420px circle at var(--x, 50%) var(--y, 50%), rgba(212,255,58,0.08), transparent 60%)",
+            "radial-gradient(420px circle at var(--x, 50%) var(--y, 50%), rgba(199,203,184,0.08), transparent 60%)",
         }}
       />
       {/* lime line that draws on hover */}
@@ -50,7 +50,7 @@ function Ticket({ cert, index, onOpen }) {
             : "@[560px]:right-[calc(13rem+1.25rem)]"
         }`}
         style={{
-          WebkitTextStroke: "1px rgba(255,255,255,0.08)",
+          WebkitTextStroke: "1px rgba(199,203,184,0.12)",
           color: "transparent",
         }}
       >
@@ -139,14 +139,14 @@ function Ticket({ cert, index, onOpen }) {
 
           <dl className="mt-4 space-y-3">
             <div>
-              <dt className="text-[10px] uppercase tracking-wider text-white/50">
+              <dt className="text-[10px] uppercase tracking-wider text-white/65">
                 Issued
               </dt>
               <dd className="mt-1 text-sm text-white/85">{cert.date}</dd>
             </div>
             {cert.valid && (
               <div>
-                <dt className="text-[10px] uppercase tracking-wider text-white/50">
+                <dt className="text-[10px] uppercase tracking-wider text-white/65">
                   Validity
                 </dt>
                 <dd className="mt-1 text-sm text-white/85">{cert.valid}</dd>
@@ -154,7 +154,7 @@ function Ticket({ cert, index, onOpen }) {
             )}
             {cert.id && (
               <div>
-                <dt className="text-[10px] uppercase tracking-wider text-white/50">
+                <dt className="text-[10px] uppercase tracking-wider text-white/65">
                   Credential ID
                 </dt>
                 <dd className="mt-1 break-all font-mono text-[11px] text-white/70">

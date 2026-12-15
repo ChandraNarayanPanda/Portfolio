@@ -437,7 +437,7 @@ export default function Intro() {
                   transition: { duration: 1.6, ease: "easeInOut" },
                 },
               }}
-              className="mt-2 text-balance py-3 font-hand text-[15vw] font-semibold leading-[1.05] text-[#ece8df] md:text-[min(5.6vw,9rem)]"
+              className="mt-2 text-balance py-3 font-hand text-[15vw] font-semibold leading-[1.05] text-cream md:text-[min(5.6vw,9rem)]"
             >
               Chandra Narayan Panda
             </motion.h3>
@@ -452,7 +452,7 @@ export default function Intro() {
             <motion.path
               d="M2 8 C 60 2, 120 11, 180 5 S 270 6, 298 4"
               fill="none"
-              stroke="rgba(236,232,223,0.4)"
+              stroke="rgba(199,203,184,0.4)"
               strokeWidth="2"
               strokeLinecap="round"
               initial={reduce ? false : { pathLength: 0 }}

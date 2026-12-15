@@ -30,9 +30,9 @@ export default function Scene3D({ active }) {
       >
         <ambientLight intensity={0.6} />
         <directionalLight position={[3, 3, 3]} intensity={1.5} />
-        <Shape position={[-3, 1, 0]} color="#d4ff3a" scale={1.2} />
-        <Shape position={[3, -1, -1]} color="#7c5cff" scale={1.6} />
-        <Shape position={[0, 2, -3]} color="#ffffff" scale={0.8} />
+        <Shape position={[-3, 1, 0]} color="#c7cbb8" scale={1.2} />
+        <Shape position={[3, -1, -1]} color="#6b7f67" scale={1.6} />
+        <Shape position={[0, 2, -3]} color="#3e5a3f" scale={0.8} />
       </Canvas>
     </div>
   );

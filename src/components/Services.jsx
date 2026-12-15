@@ -4,7 +4,7 @@ import { services } from "../data/content";
 
 export default function Services() {
   return (
-    <section id="services" className="mt-28 md:mt-40">
+    <section id="services" className="mt-28 bg-gradient-to-b from-pine/70 via-pine/25 to-transparent pt-16 md:mt-40 md:pt-24">
       <motion.h2
         initial={{ opacity: 0, y: 40 }}
         whileInView={{ opacity: 1, y: 0 }}

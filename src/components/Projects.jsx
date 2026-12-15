@@ -21,7 +21,7 @@ function Tilt({ children, badge }) {
   const gy = useMotionValue(50);
   const srx = useSpring(rx, { stiffness: 150, damping: 18 });
   const sry = useSpring(ry, { stiffness: 150, damping: 18 });
-  const glare = useMotionTemplate`radial-gradient(380px circle at ${gx}% ${gy}%, rgba(255,255,255,0.20), transparent 55%)`;
+  const glare = useMotionTemplate`radial-gradient(380px circle at ${gx}% ${gy}%, rgba(199,203,184,0.18), transparent 55%)`;
 
   const onLeave = () => {
     rx.set(0);
@@ -60,7 +60,7 @@ function Tilt({ children, badge }) {
         style={{ rotateX: srx, rotateY: sry, transformStyle: "preserve-3d" }}
         className="relative"
       >
-        <div className="relative overflow-hidden rounded-lg border border-white/10 bg-[#0b0b0b] shadow-[0_30px_60px_-20px_rgba(0,0,0,0.9)]">
+        <div className="relative overflow-hidden rounded-lg border border-white/10 bg-pine shadow-[0_30px_60px_-20px_rgba(6,14,10,0.9)]">
           {children}
           <motion.div
             aria-hidden

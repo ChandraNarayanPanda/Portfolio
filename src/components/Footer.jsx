@@ -46,7 +46,7 @@ export default function Footer() {
   const links = navLinks.filter((l) => l.href !== "#home");
 
   return (
-    <footer className="relative isolate mt-28 overflow-hidden border-t border-white/10 px-gutter pt-16 md:mt-44 md:pt-24">
+    <footer className="relative isolate mt-28 overflow-hidden border-t border-sage/30 bg-gradient-to-b from-pine/60 to-ink px-gutter pt-16 md:mt-44 md:pt-24">
       {/* soft lime glow */}
       <div
         aria-hidden
@@ -163,9 +163,9 @@ export default function Footer() {
       >
         <defs>
           <linearGradient id="foot-face" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#ffffff" />
-            <stop offset="0.6" stopColor="#b9bfcb" />
-            <stop offset="1" stopColor="#4b505c" />
+            <stop offset="0" stopColor="#eef0e7" />
+            <stop offset="0.6" stopColor="#c7cbb8" />
+            <stop offset="1" stopColor="#6b7f67" />
           </linearGradient>
         </defs>
         <text
