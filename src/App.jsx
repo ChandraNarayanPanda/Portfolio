@@ -11,6 +11,7 @@ import Intro from "./components/Intro";
 import Marquee from "./components/Marquee";
 import Services from "./components/Services";
 import Projects from "./components/Projects";
+import Play from "./components/Play";
 import Contact from "./components/Contact";
 import Footer from "./components/Footer";
 import useScrollLock from "./useScrollLock";
@@ -79,6 +80,7 @@ export default function App() {
         <Marquee />
         <Services />
         <Projects />
+        <Play />
         <Experience />
         <Certificates />
         <Contact />

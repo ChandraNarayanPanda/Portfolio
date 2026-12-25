@@ -401,6 +401,26 @@ test.describe("touch, accessibility and fallbacks", () => {
     await expect.poll(paused).toBe(false);
   });
 
+  test("the game starts from the keyboard, pauses off screen and resumes", async ({ page }) => {
+    await open(page);
+    const board = page.getByRole("group", { name: "Stack Catcher game board" });
+    await board.scrollIntoViewIfNeeded();
+    await board.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("button", { name: "Pause game" })).toBeVisible();
+    const y = await page.evaluate(() => window.scrollY);
+    await page.keyboard.down("ArrowLeft");
+    await page.waitForTimeout(400);
+    await page.keyboard.up("ArrowLeft");
+    /* arrow keys move the paddle, not the page */
+    expect(await page.evaluate(() => window.scrollY)).toBe(y);
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+    await expect(page.getByRole("button", { name: "Resume game" })).toBeAttached();
+    await board.scrollIntoViewIfNeeded();
+    await page.getByRole("button", { name: "Resume", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Pause game" })).toBeVisible();
+  });
+
   test("the 3D code is only downloaded near the contact section", async ({ page }) => {
     const chunks = [];
     page.on("request", (r) => r.url().includes("Scene3D") && chunks.push(r.url()));
