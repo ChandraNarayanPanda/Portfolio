@@ -10,15 +10,6 @@
   content="Portfolio of Chandra Narayan Panda, an aspiring Web Developer and AI/ML enthusiast from Bhubaneswar, building with React, Flask, FastAPI and Scikit-learn."
 />
     <meta name="theme-color" content="#0f1f17" />
-    <!-- apply the saved theme before the page paints, so it never flashes -->
-    <script>
-      try {
-        if (localStorage.getItem("theme") === "light") {
-          document.documentElement.dataset.theme = "light";
-          document.querySelector('meta[name="theme-color"]').setAttribute("content", "#e6e9dc");
-        }
-      } catch (e) {}
-    </script>
     <link rel="preload" as="font" type="font/woff2" href="/src/assets/fonts/archivo-latin.woff2" crossorigin />
     <link rel="preload" as="font" type="font/woff2" href="/src/assets/fonts/inter-latin.woff2" crossorigin />
     <link rel="preload" as="image" type="image/webp" href="/images/hero-suit.webp" fetchpriority="high" />

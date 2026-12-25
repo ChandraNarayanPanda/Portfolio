@@ -354,16 +354,13 @@ test.describe("touch, accessibility and fallbacks", () => {
       const context = await browser.newContext({ baseURL, reducedMotion: "reduce", viewport: { width, height: 900 } });
       const page = await context.newPage();
       await open(page);
-      await page.getByRole("button", { name: "Switch to light theme" }).click();
-      await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+      /* the ink show turns the site cream for a moment; check that state */
+      await page.evaluate(() => (document.documentElement.dataset.theme = "light"));
       await scrollThrough(page);
       const { violations } = await new AxeBuilder({ page })
         .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
         .analyze();
       expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`)).toEqual([]);
-      /* the choice is remembered */
-      await page.reload();
-      await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
       await context.close();
     });
   }

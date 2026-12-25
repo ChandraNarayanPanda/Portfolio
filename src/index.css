@@ -361,7 +361,83 @@ body {
   color: rgb(15 31 23 / 0.76);
 }
 
-/* ---------- theme switch: a brush stroke paints the new theme across ---------- */
+/* ---------- theme show: the other theme bleeds in like ink ---------- */
+@property --ink1 {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --ink2 {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --ink3 {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --ink4 {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --ink5 {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --ink6 {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --ink7 {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --ink8 {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --ink9 {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --ink10 {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --ink11 {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --ink12 {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --ink13 {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --ink14 {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --ink15 {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation: none;
@@ -369,23 +445,75 @@ body {
 }
 
 ::view-transition-new(root) {
-  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 100' preserveAspectRatio='none'%3E%3Cpath d='M0 0H94L101 4L95 9L105 13L97 18L103 22L96 27L107 31L99 36L104 41L95 46L102 50L97 55L106 59L97 64L103 69L95 74L101 78L96 83L105 88L98 93L102 97L97 100H0ZM103 6h14v1.4h-14zM108 16h10v1h-10zM106 33h13v1.2h-13zM104 44h9v0.9h-9zM109 52h12v1.4h-12zM105 62h8v1h-8zM110 72h10v1.2h-10zM103 85h13v1h-13zM107 91h9v1.3h-9z'/%3E%3C/svg%3E");
-  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 100' preserveAspectRatio='none'%3E%3Cpath d='M0 0H94L101 4L95 9L105 13L97 18L103 22L96 27L107 31L99 36L104 41L95 46L102 50L97 55L106 59L97 64L103 69L95 74L101 78L96 83L105 88L98 93L102 97L97 100H0ZM103 6h14v1.4h-14zM108 16h10v1h-10zM106 33h13v1.2h-13zM104 44h9v0.9h-9zM109 52h12v1.4h-12zM105 62h8v1h-8zM110 72h10v1.2h-10zM103 85h13v1h-13zM107 91h9v1.3h-9z'/%3E%3C/svg%3E");
-  -webkit-mask-size: 230% 100%;
-  mask-size: 230% 100%;
-  -webkit-mask-repeat: no-repeat;
-  mask-repeat: no-repeat;
-  animation: brush-wipe 1.15s cubic-bezier(0.7, 0, 0.25, 1) both;
+  -webkit-mask-image:
+    radial-gradient(circle at 100% 28%, #000 var(--ink1), transparent calc(var(--ink1) + 1.5px)),
+    radial-gradient(circle at 0% 0%, #000 var(--ink2), transparent calc(var(--ink2) + 1.5px)),
+    radial-gradient(circle at 0% 82%, #000 var(--ink3), transparent calc(var(--ink3) + 1.5px)),
+    radial-gradient(circle at 62% 100%, #000 var(--ink4), transparent calc(var(--ink4) + 1.5px)),
+    radial-gradient(circle at 38% 38%, #000 var(--ink5), transparent calc(var(--ink5) + 1.5px)),
+    radial-gradient(circle at 82% 72%, #000 var(--ink6), transparent calc(var(--ink6) + 1.5px)),
+    radial-gradient(circle at 18% 48%, #000 var(--ink7), transparent calc(var(--ink7) + 1.5px)),
+    radial-gradient(circle at 92% 96%, #000 var(--ink8), transparent calc(var(--ink8) + 1.5px)),
+    radial-gradient(circle at 52% 0%, #000 var(--ink9), transparent calc(var(--ink9) + 1.5px)),
+    radial-gradient(circle at 71% 14%, #000 var(--ink10), transparent calc(var(--ink10) + 1.5px)),
+    radial-gradient(circle at 27% 22%, #000 var(--ink11), transparent calc(var(--ink11) + 1.5px)),
+    radial-gradient(circle at 12% 66%, #000 var(--ink12), transparent calc(var(--ink12) + 1.5px)),
+    radial-gradient(circle at 58% 57%, #000 var(--ink13), transparent calc(var(--ink13) + 1.5px)),
+    radial-gradient(circle at 86% 44%, #000 var(--ink14), transparent calc(var(--ink14) + 1.5px)),
+    radial-gradient(circle at 44% 83%, #000 var(--ink15), transparent calc(var(--ink15) + 1.5px));
+  mask-image:
+    radial-gradient(circle at 100% 28%, #000 var(--ink1), transparent calc(var(--ink1) + 1.5px)),
+    radial-gradient(circle at 0% 0%, #000 var(--ink2), transparent calc(var(--ink2) + 1.5px)),
+    radial-gradient(circle at 0% 82%, #000 var(--ink3), transparent calc(var(--ink3) + 1.5px)),
+    radial-gradient(circle at 62% 100%, #000 var(--ink4), transparent calc(var(--ink4) + 1.5px)),
+    radial-gradient(circle at 38% 38%, #000 var(--ink5), transparent calc(var(--ink5) + 1.5px)),
+    radial-gradient(circle at 82% 72%, #000 var(--ink6), transparent calc(var(--ink6) + 1.5px)),
+    radial-gradient(circle at 18% 48%, #000 var(--ink7), transparent calc(var(--ink7) + 1.5px)),
+    radial-gradient(circle at 92% 96%, #000 var(--ink8), transparent calc(var(--ink8) + 1.5px)),
+    radial-gradient(circle at 52% 0%, #000 var(--ink9), transparent calc(var(--ink9) + 1.5px)),
+    radial-gradient(circle at 71% 14%, #000 var(--ink10), transparent calc(var(--ink10) + 1.5px)),
+    radial-gradient(circle at 27% 22%, #000 var(--ink11), transparent calc(var(--ink11) + 1.5px)),
+    radial-gradient(circle at 12% 66%, #000 var(--ink12), transparent calc(var(--ink12) + 1.5px)),
+    radial-gradient(circle at 58% 57%, #000 var(--ink13), transparent calc(var(--ink13) + 1.5px)),
+    radial-gradient(circle at 86% 44%, #000 var(--ink14), transparent calc(var(--ink14) + 1.5px)),
+    radial-gradient(circle at 44% 83%, #000 var(--ink15), transparent calc(var(--ink15) + 1.5px));
+  animation: ink-bleed 1.6s cubic-bezier(0.55, 0, 0.3, 1) both;
 }
 
-@keyframes brush-wipe {
+/* where the paint worklet has loaded: ink with ragged, marbled edges */
+@property --ink-t {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+:root.ink-paint::view-transition-new(root) {
+  -webkit-mask-image: paint(ink);
+  mask-image: paint(ink);
+  animation: ink-paint 2.2s linear both;
+}
+
+@keyframes ink-paint {
   from {
-    -webkit-mask-position: 100% 0;
-    mask-position: 100% 0;
+    --ink-t: 0;
   }
   to {
-    -webkit-mask-position: 0 0;
-    mask-position: 0 0;
+    --ink-t: 1;
+  }
+}
+
+@keyframes ink-bleed {
+  0% {
+    --ink1: 0vmax; --ink2: 0vmax; --ink3: 0vmax; --ink4: 0vmax; --ink5: 0vmax; --ink6: 0vmax; --ink7: 0vmax; --ink8: 0vmax; --ink9: 0vmax; --ink10: 0vmax; --ink11: 0vmax; --ink12: 0vmax; --ink13: 0vmax; --ink14: 0vmax; --ink15: 0vmax;
+  }
+  22% {
+    --ink1: 26vmax; --ink2: 18vmax; --ink3: 10vmax; --ink4: 6vmax; --ink5: 0vmax; --ink6: 4vmax; --ink7: 0vmax; --ink8: 8vmax; --ink9: 3vmax; --ink10: 3.2vmax; --ink11: 2.4vmax; --ink12: 2.8vmax; --ink13: 1.8vmax; --ink14: 2.6vmax; --ink15: 2vmax;
+  }
+  58% {
+    --ink1: 62vmax; --ink2: 48vmax; --ink3: 40vmax; --ink4: 34vmax; --ink5: 22vmax; --ink6: 30vmax; --ink7: 18vmax; --ink8: 28vmax; --ink9: 24vmax; --ink10: 5vmax; --ink11: 6vmax; --ink12: 4.5vmax; --ink13: 7vmax; --ink14: 5.5vmax; --ink15: 6.5vmax;
+  }
+  100% {
+    --ink1: 150vmax; --ink2: 150vmax; --ink3: 150vmax; --ink4: 150vmax; --ink5: 150vmax; --ink6: 150vmax; --ink7: 150vmax; --ink8: 150vmax; --ink9: 150vmax; --ink10: 150vmax; --ink11: 150vmax; --ink12: 150vmax; --ink13: 150vmax; --ink14: 150vmax; --ink15: 150vmax;
   }
 }
 

@@ -8,6 +8,7 @@ import {
 } from "framer-motion";
 import { Play, Square } from "lucide-react";
 import { introText } from "../data/content";
+import AboutReveal from "./AboutReveal";
 
 const ease = [0.22, 1, 0.36, 1];
 
@@ -332,14 +333,10 @@ export default function Intro() {
       ref={sectionRef}
       className="relative mt-24 overflow-x-clip px-gutter md:mt-36"
     >
-      <h2 className="font-display text-[14vw] font-black uppercase leading-[0.9] md:text-[min(7vw,11.2rem)]">
-        <span className="silver-text">About</span>{" "}
-        <span className="font-serif font-normal normal-case italic text-white/80">
-          me
-        </span>
-      </h2>
+      {/* the opening: a painted sky, ABOUT / ME parting, a spotlit room */}
+      <AboutReveal />
 
-      <div className="mt-10 grid items-center gap-10 md:mt-16 md:grid-cols-[minmax(0,380px)_minmax(0,1fr)] md:gap-16">
+      <div id="about-story" className="mt-10 grid scroll-mt-24 items-center gap-10 md:mt-16 md:grid-cols-[minmax(0,380px)_minmax(0,1fr)] md:gap-16">
         {/* Photo with the voice button */}
         <motion.div
           initial={{ opacity: 0, y: 40 }}

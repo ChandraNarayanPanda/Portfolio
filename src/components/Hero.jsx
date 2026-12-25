@@ -1,6 +1,7 @@
 import { motion } from "framer-motion";
 import { ArrowDownLeft, Download } from "lucide-react";
 import WindLeaves from "./WindLeaves";
+import useInkTheme from "../useInkTheme";
 
 const ease = [0.22, 1, 0.36, 1];
 
@@ -44,6 +45,9 @@ function Actions({ arrow, mobile }) {
 }
 
 export default function Hero({ ready }) {
+  /* once the photo is in, the cream theme bleeds in like ink and back */
+  useInkTheme(ready);
+
   return (
     <section
       id="home"
