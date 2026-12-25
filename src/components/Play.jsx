@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useReducedMotion } from "framer-motion";
-import { Heart, Pause, Play as PlayIcon, RotateCcw } from "lucide-react";
+import { Heart, Pause, Play as PlayIcon, RotateCcw, Volume2, VolumeX } from "lucide-react";
 import { skillRows } from "../data/content";
 
 const SKILLS = [...new Set(skillRows.flat())];
@@ -53,6 +53,183 @@ function hits(ax, ay, bx, by, cx, cy, r) {
   return px * px + py * py <= r * r;
 }
 
+const SOUND_KEY = "stack-slicer-sound";
+
+function readSoundOn() {
+  try {
+    return localStorage.getItem(SOUND_KEY) !== "off";
+  } catch {
+    return true;
+  }
+}
+
+/* All game sounds are made on the fly with the Web Audio API: no files.
+   The context is created on the first Start click, so browsers allow it. */
+function createSound() {
+  let ac = null;
+  let master = null;
+  let noise = null;
+  let on = readSoundOn();
+  let lastSwoosh = 0;
+
+  const ensure = () => {
+    if (ac) return ac;
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return null;
+    ac = new Ctx();
+    const comp = ac.createDynamicsCompressor();
+    comp.threshold.value = -18;
+    comp.ratio.value = 6;
+    master = ac.createGain();
+    master.gain.value = 0.5;
+    master.connect(comp);
+    comp.connect(ac.destination);
+    /* one second of white noise, reused for every slice */
+    noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+    const d = noise.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    return ac;
+  };
+
+  const ready = () => on && ac && ac.state === "running";
+
+  const noiseBurst = (t, dur, type, f0, f1, q, vol) => {
+    const src = ac.createBufferSource();
+    src.buffer = noise;
+    src.playbackRate.value = rand(0.9, 1.1);
+    const f = ac.createBiquadFilter();
+    f.type = type;
+    f.Q.value = q;
+    f.frequency.setValueAtTime(f0, t);
+    f.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(f).connect(g).connect(master);
+    src.start(t, rand(0, 0.5), dur + 0.05);
+  };
+
+  const tone = (t, type, f0, f1, dur, vol) => {
+    const o = ac.createOscillator();
+    o.type = type;
+    o.frequency.setValueAtTime(f0, t);
+    o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.005);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(master);
+    o.start(t);
+    o.stop(t + dur + 0.02);
+  };
+
+  const stopVoice = () => {
+    try {
+      window.speechSynthesis?.cancel();
+    } catch {
+      /* no speech in this browser */
+    }
+  };
+
+  return {
+    /* call from a click: creates or wakes the audio context */
+    resume() {
+      if (!on) return;
+      const a = ensure();
+      if (a && a.state !== "running") a.resume().catch(() => {});
+    },
+    state: () => (ac ? ac.state : "none"),
+    isOn: () => on,
+    setOn(v) {
+      on = v;
+      try {
+        localStorage.setItem(SOUND_KEY, v ? "on" : "off");
+      } catch {
+        /* private mode: the choice lasts for this visit */
+      }
+      if (v) this.resume();
+      else stopVoice();
+    },
+    /* a wet, juicy slice: bright swish + squelch + a tiny pop */
+    cut() {
+      if (!ready()) return;
+      const t = ac.currentTime + 0.001;
+      const k = rand(0.85, 1.2);
+      noiseBurst(t, rand(0.06, 0.09), "bandpass", 5200 * k, 1800 * k, 1.2, 0.55);
+      noiseBurst(t + 0.012, 0.12, "lowpass", 2400 * k, 260, 4, 0.5);
+      tone(t + 0.01, "sine", rand(320, 500), rand(140, 200), 0.09, 0.32);
+    },
+    /* the blade cutting the air, at most a few times a second */
+    swoosh() {
+      if (!ready()) return;
+      const now = performance.now();
+      if (now - lastSwoosh < 260) return;
+      lastSwoosh = now;
+      noiseBurst(ac.currentTime + 0.001, 0.18, "bandpass", 900, 3400, 0.8, 0.12);
+    },
+    /* a dull thud when a fruit drops */
+    thud() {
+      if (!ready()) return;
+      const t = ac.currentTime + 0.001;
+      tone(t, "sine", 120, 55, 0.22, 0.5);
+      noiseBurst(t, 0.08, "lowpass", 500, 120, 1, 0.25);
+    },
+    /* "Error. Error." in a robotic voice, over a buzz and two falling beeps */
+    error() {
+      if (!ready()) return;
+      const t = ac.currentTime + 0.001;
+      const buzz = ac.createOscillator();
+      buzz.type = "sawtooth";
+      buzz.frequency.value = 110;
+      const ring = ac.createOscillator();
+      ring.type = "square";
+      ring.frequency.value = 31;
+      const ringGain = ac.createGain();
+      ringGain.gain.value = 0;
+      ring.connect(ringGain.gain);
+      const lp = ac.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.value = 1400;
+      const g = ac.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.3, t + 0.03);
+      g.gain.setValueAtTime(0.3, t + 0.8);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 1);
+      buzz.connect(ringGain).connect(lp).connect(g).connect(master);
+      buzz.start(t);
+      ring.start(t);
+      buzz.stop(t + 1.05);
+      ring.stop(t + 1.05);
+      tone(t, "square", 1200, 500, 0.14, 0.18);
+      tone(t + 0.18, "square", 900, 300, 0.16, 0.18);
+
+      const synth = window.speechSynthesis;
+      if (!synth || typeof SpeechSynthesisUtterance === "undefined") return;
+      try {
+        synth.cancel();
+        const u = new SpeechSynthesisUtterance("Error. Error.");
+        const voices = synth.getVoices();
+        const voice = voices.find((v) => /^en[-_]/i.test(v.lang)) || voices[0];
+        if (voice) u.voice = voice;
+        u.lang = voice ? voice.lang : "en-US";
+        u.pitch = 0.1;
+        u.rate = 0.8;
+        u.volume = 1;
+        synth.speak(u);
+      } catch {
+        /* the buzz and beeps still play */
+      }
+    },
+    stopVoice,
+    close() {
+      stopVoice();
+      ac?.close().catch(() => {});
+      ac = null;
+    },
+  };
+}
+
 function readBest() {
   try {
     return Number(localStorage.getItem(BEST_KEY)) || 0;
@@ -71,7 +248,7 @@ function saveBest(v) {
 
 /* The game itself: plain canvas, no React inside the loop. React only hears
    about score changes, a sliced virus and the end of a round. */
-function createGame(canvas, { onHud, onVirus, onOver, reduce }) {
+function createGame(canvas, { onHud, onVirus, onOver, reduce, sound }) {
   const ctx = canvas.getContext("2d");
   let W = 0;
   let H = 0;
@@ -209,6 +386,7 @@ function createGame(canvas, { onHud, onVirus, onOver, reduce }) {
       }
       o.dead = true;
       splitFruit(o, angle);
+      sound.cut();
       s.combo += 1;
       s.sliced[o.label] = (s.sliced[o.label] || 0) + 1;
       if (s.time - s.stroke.at > 0.35) s.stroke.count = 0;
@@ -235,11 +413,16 @@ function createGame(canvas, { onHud, onVirus, onOver, reduce }) {
     const p = { x, y, t: s.time };
     if (fresh || !s.last) {
       s.last = p;
+      s.lastAt = performance.now();
       s.trail.push({ ...p, gap: true });
       return;
     }
     const d = Math.hypot(x - s.last.x, y - s.last.y);
     if (d < 4) return;
+    /* a fast swipe makes the blade whoosh */
+    const now = performance.now();
+    if (s.lastAt && d / Math.max(1, now - s.lastAt) > 1.4) sound.swoosh();
+    s.lastAt = now;
     sliceSegment(s.last.x, s.last.y, x, y);
     s.last = p;
     s.trail.push(p);
@@ -295,6 +478,7 @@ function createGame(canvas, { onHud, onVirus, onOver, reduce }) {
           s.combo = 0;
           s.shakeUntil = s.time + 0.25;
           float(clamp(o.x, 40, W - 40), H - 28, "Missed", C.virus, 15);
+          sound.thud();
           hud();
         }
       }
@@ -710,6 +894,9 @@ export default function Play() {
   const gameRef = useRef(null);
   const statusRef = useRef("idle");
   const timerRef = useRef(0);
+  /* one sound engine for the life of the section */
+  const [sfx] = useState(createSound);
+  const [soundOn, setSoundOn] = useState(readSoundOn);
   const [status, setStatusState] = useState("idle");
   const [hud, setHud] = useState(EMPTY_HUD);
   const [best, setBest] = useState(readBest);
@@ -739,14 +926,17 @@ export default function Play() {
         }.`
       );
     };
+    const sound = sfx;
     const game = createGame(canvas, {
       reduce,
+      sound,
       onHud: setHud,
       onOver: finish,
       onVirus: (r) => {
         statusRef.current = "virus";
         setStatusState("virus");
         setSaid("Virus detected.");
+        sound.error();
         timerRef.current = setTimeout(() => {
           game.clear();
           finish({ ...r, reason: "virus" });
@@ -760,8 +950,11 @@ export default function Play() {
       clearTimeout(timerRef.current);
       ro.disconnect();
       game.destroy();
+      sound.stopVoice();
     };
-  }, [reduce]);
+  }, [reduce, sfx]);
+
+  useEffect(() => () => sfx.close(), [sfx]);
 
   /* pause when the board scrolls away or the tab is hidden */
   useEffect(() => {
@@ -771,6 +964,7 @@ export default function Play() {
         setStatusState("paused");
         setSaid("Game paused.");
       }
+      sfx.stopVoice();
     };
     const io = new IntersectionObserver(([e]) => !e.isIntersecting && pause(), { threshold: 0.25 });
     io.observe(boardRef.current);
@@ -780,9 +974,11 @@ export default function Play() {
       io.disconnect();
       document.removeEventListener("visibilitychange", onHide);
     };
-  }, []);
+  }, [sfx]);
 
   const start = () => {
+    sfx.resume();
+    sfx.stopVoice();
     setResult(null);
     setSaid("Game started.");
     setStatus("running");
@@ -793,14 +989,22 @@ export default function Play() {
   const togglePause = () => {
     if (statusRef.current === "running") {
       gameRef.current.pause();
+      sfx.stopVoice();
       setStatus("paused");
       setSaid("Game paused.");
     } else if (statusRef.current === "paused") {
+      sfx.resume();
       setStatus("running");
       setSaid("Game resumed.");
       gameRef.current.resume();
       boardRef.current.focus({ preventScroll: true });
     }
+  };
+
+  const toggleSound = () => {
+    const next = !sfx.isOn();
+    sfx.setOn(next);
+    setSoundOn(next);
   };
 
   const point = (e, fresh) => {
@@ -884,6 +1088,15 @@ export default function Play() {
                   />
                 ))}
               </div>
+              <button
+                type="button"
+                onClick={toggleSound}
+                aria-pressed={!soundOn}
+                aria-label={soundOn ? "Mute sounds" : "Turn sounds on"}
+                className={roundBtn}
+              >
+                {soundOn ? <Volume2 size={16} /> : <VolumeX size={16} />}
+              </button>
               {inRound && (
                 <button
                   type="button"

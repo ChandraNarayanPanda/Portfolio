@@ -349,6 +349,25 @@ test.describe("touch, accessibility and fallbacks", () => {
     });
   }
 
+  for (const width of [375, 1366]) {
+    test(`light theme has no accessibility violations at ${width}`, async ({ browser, baseURL }) => {
+      const context = await browser.newContext({ baseURL, reducedMotion: "reduce", viewport: { width, height: 900 } });
+      const page = await context.newPage();
+      await open(page);
+      await page.getByRole("button", { name: "Switch to light theme" }).click();
+      await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+      await scrollThrough(page);
+      const { violations } = await new AxeBuilder({ page })
+        .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
+        .analyze();
+      expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`)).toEqual([]);
+      /* the choice is remembered */
+      await page.reload();
+      await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+      await context.close();
+    });
+  }
+
   test("pinch zoom is allowed and text can be doubled", async ({ browser, baseURL }) => {
     const context = await browser.newContext({ baseURL, reducedMotion: "reduce", viewport: { width: 1280, height: 800 } });
     const page = await context.newPage();

@@ -317,6 +317,78 @@ body {
   }
 }
 
+/* ---------- light theme: the same palette, turned to cream ---------- */
+:root[data-theme="light"] {
+  --color-ink: #f1f3ea;
+  --color-pine: #d6dbc8;
+  --color-cream: #3e5a3f;
+  --color-lime: #1e3a2e;
+  --color-black: #eef0e7;
+  --color-white: #0f1f17;
+  color-scheme: light;
+}
+
+:root[data-theme="light"],
+:root[data-theme="light"] body {
+  background: #e6e9dc;
+  color: #0f1f17;
+}
+
+:root[data-theme="light"] .silver-text {
+  background-image: linear-gradient(180deg, #0f1f17 15%, #1e3a2e 55%, #3e5a3f 100%);
+}
+
+:root[data-theme="light"] .letter-shine {
+  background-image:
+    linear-gradient(100deg, transparent 35%, rgba(255, 255, 255, 0.7) 50%, transparent 65%),
+    linear-gradient(180deg, #0f1f17 15%, #1e3a2e 55%, #3e5a3f 100%);
+}
+
+:root[data-theme="light"] .spotlight {
+  background: radial-gradient(circle at 50% 45%, rgba(255, 255, 255, 0.75) 0, rgba(255, 255, 255, 0.25) 30%, transparent 58%);
+}
+
+/* the 3D wireframes draw dark lines on cream: keep them in the background */
+:root[data-theme="light"] #contact canvas {
+  opacity: 0.3;
+}
+
+/* faint text needs a little more ink on cream to stay readable */
+:root[data-theme="light"] .text-white\/50,
+:root[data-theme="light"] .text-white\/55,
+:root[data-theme="light"] .text-white\/60,
+:root[data-theme="light"] .text-white\/65 {
+  color: rgb(15 31 23 / 0.76);
+}
+
+/* ---------- theme switch: a brush stroke paints the new theme across ---------- */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-new(root) {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 100' preserveAspectRatio='none'%3E%3Cpath d='M0 0H94L101 4L95 9L105 13L97 18L103 22L96 27L107 31L99 36L104 41L95 46L102 50L97 55L106 59L97 64L103 69L95 74L101 78L96 83L105 88L98 93L102 97L97 100H0ZM103 6h14v1.4h-14zM108 16h10v1h-10zM106 33h13v1.2h-13zM104 44h9v0.9h-9zM109 52h12v1.4h-12zM105 62h8v1h-8zM110 72h10v1.2h-10zM103 85h13v1h-13zM107 91h9v1.3h-9z'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 100' preserveAspectRatio='none'%3E%3Cpath d='M0 0H94L101 4L95 9L105 13L97 18L103 22L96 27L107 31L99 36L104 41L95 46L102 50L97 55L106 59L97 64L103 69L95 74L101 78L96 83L105 88L98 93L102 97L97 100H0ZM103 6h14v1.4h-14zM108 16h10v1h-10zM106 33h13v1.2h-13zM104 44h9v0.9h-9zM109 52h12v1.4h-12zM105 62h8v1h-8zM110 72h10v1.2h-10zM103 85h13v1h-13zM107 91h9v1.3h-9z'/%3E%3C/svg%3E");
+  -webkit-mask-size: 230% 100%;
+  mask-size: 230% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  animation: brush-wipe 1.15s cubic-bezier(0.7, 0, 0.25, 1) both;
+}
+
+@keyframes brush-wipe {
+  from {
+    -webkit-mask-position: 100% 0;
+    mask-position: 100% 0;
+  }
+  to {
+    -webkit-mask-position: 0 0;
+    mask-position: 0 0;
+  }
+}
+
 /* ---------- respect "reduce motion" ---------- */
 @media (prefers-reduced-motion: reduce) {
   html {

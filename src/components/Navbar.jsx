@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Download, Menu, X } from "lucide-react";
 import { navLinks } from "../data/content";
 import useScrollLock from "../useScrollLock";
+import ThemeToggle from "./ThemeToggle";
 
 const ease = [0.22, 1, 0.36, 1];
 
@@ -98,6 +99,8 @@ export default function Navbar({ ready }) {
           ))}
         </nav>
 
+        <div className="relative z-50 flex items-center gap-1 lg:ml-6">
+        <ThemeToggle />
         <button
           ref={toggleRef}
           type="button"
@@ -109,6 +112,7 @@ export default function Navbar({ ready }) {
         >
           {open ? <X size={22} /> : <Menu size={22} />}
         </button>
+        </div>
       </motion.header>
 
       {/* full-screen mobile menu (outside the header so it can cover the page) */}
