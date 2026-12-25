@@ -6,7 +6,7 @@ import useScrollLock from "../useScrollLock";
 
 const ease = [0.22, 1, 0.36, 1];
 
-export default function Navbar() {
+export default function Navbar({ ready }) {
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [active, setActive] = useState("#home");
@@ -65,29 +65,32 @@ export default function Navbar() {
 
   return (
     <>
-      <header
-        className={`fixed inset-x-0 top-0 z-50 flex h-[calc(4rem+env(safe-area-inset-top,0px))] items-center justify-between px-edge pt-[env(safe-area-inset-top,0px)] transition-[background-color,box-shadow] duration-300 ${
+      <motion.header
+        initial={{ opacity: 0 }}
+        animate={{ opacity: ready ? 1 : 0 }}
+        transition={{ duration: 0.8, delay: 0.8 }}
+        className={`fixed inset-x-0 top-0 z-50 flex items-center justify-between px-edge pb-4 pt-[calc(1rem+env(safe-area-inset-top,0px))] transition-colors duration-300 md:pb-5 md:pt-[calc(1.25rem+env(safe-area-inset-top,0px))] ${
           scrolled || open
-            ? "bg-surface/90 shadow-[0_8px_24px_var(--neu-dark)] backdrop-blur-md"
-            : "bg-surface/70 backdrop-blur md:bg-transparent md:backdrop-blur-none"
+            ? "border-b border-white/5 bg-black/70 backdrop-blur-md"
+            : "bg-black/60 backdrop-blur md:bg-transparent md:backdrop-blur-none"
         }`}
       >
         <a
           href="#home"
           onClick={() => setOpen(false)}
-          className="tap-text relative z-50 -my-3 py-3 font-display text-lg font-extrabold tracking-[-0.01em]"
+          className="tap-text relative z-50 -my-3 py-3 font-display text-sm font-black tracking-[0.2em]"
         >
-          Chandra Panda
+          CHANDRA
         </a>
 
-        <nav aria-label="Primary" className="hidden items-center gap-1 lg:flex">
+        <nav aria-label="Primary" className="hidden gap-6 lg:flex xl:gap-8">
           {navLinks.map((l) => (
             <a
               key={l.href}
               href={l.href}
               aria-current={active === l.href ? "true" : undefined}
-              className={`tap inline-flex items-center rounded-full px-3 py-2 text-sm transition-[color,box-shadow] duration-200 xl:px-4 ${
-                active === l.href ? "neu-in text-white" : "text-white/70 hover:text-white"
+              className={`-my-3.5 py-3.5 text-[11px] font-medium uppercase tracking-wider transition hover:text-lime ${
+                active === l.href ? "text-lime" : "text-white/85"
               }`}
             >
               {l.label}
@@ -102,11 +105,11 @@ export default function Navbar() {
           aria-expanded={open}
           aria-controls="mobile-menu"
           onClick={() => setOpen((o) => !o)}
-          className="btn-icon relative z-50 !size-11 lg:hidden"
+          className="relative z-50 grid size-11 place-items-center lg:hidden"
         >
-          {open ? <X size={20} /> : <Menu size={20} />}
+          {open ? <X size={22} /> : <Menu size={22} />}
         </button>
-      </header>
+      </motion.header>
 
       {/* full-screen mobile menu (outside the header so it can cover the page) */}
       <AnimatePresence>
@@ -118,7 +121,7 @@ export default function Navbar() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.25 }}
-            className="fixed inset-0 z-40 flex flex-col overflow-y-auto overscroll-contain bg-surface px-[max(6vw,env(safe-area-inset-left,0px),env(safe-area-inset-right,0px))] pb-[max(2.5rem,env(safe-area-inset-bottom,0px))] pt-[calc(6rem+env(safe-area-inset-top,0px))] backdrop-blur-md lg:hidden short:pb-6 short:pt-20"
+            className="fixed inset-0 z-40 flex flex-col overflow-y-auto overscroll-contain bg-black/95 px-[max(6vw,env(safe-area-inset-left,0px),env(safe-area-inset-right,0px))] pb-[max(2.5rem,env(safe-area-inset-bottom,0px))] pt-[calc(6rem+env(safe-area-inset-top,0px))] backdrop-blur-md lg:hidden short:pb-6 short:pt-20"
           >
             {/* auto margins centre the list but, unlike justify-center, let it
                 scroll from the top when it is taller than the screen */}
@@ -126,19 +129,25 @@ export default function Navbar() {
               {navLinks.map((l, i) => (
                 <motion.li
                   key={l.href}
-                  initial={{ opacity: 0, y: 8 }}
+                  initial={{ opacity: 0, y: 24 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.4, ease, delay: 0.03 + i * 0.03 }}
+                  transition={{ duration: 0.5, ease, delay: 0.05 + i * 0.05 }}
                 >
                   <a
                     href={l.href}
                     onClick={() => setOpen(false)}
-                    aria-current={active === l.href ? "true" : undefined}
-                    className={`block py-2 font-display text-[2.25rem] font-extrabold leading-tight tracking-[-0.02em] sm:text-5xl short:py-1 short:text-2xl ${
-                      active === l.href ? "text-white" : "text-white/55"
-                    }`}
+                    className="flex items-baseline gap-4 py-2.5 short:py-2"
                   >
-                    {l.label}
+                    <span className="text-xs tabular-nums text-lime">
+                      {String(i + 1).padStart(2, "0")}
+                    </span>
+                    <span
+                      className={`font-display text-[8vw] font-black uppercase leading-tight sm:text-5xl short:text-2xl ${
+                        active === l.href ? "text-lime" : "silver-text"
+                      }`}
+                    >
+                      {l.label}
+                    </span>
                   </a>
                 </motion.li>
               ))}
@@ -147,10 +156,10 @@ export default function Navbar() {
             <motion.a
               href="/resume.pdf"
               download="Chandra-Narayan-Panda-Resume.pdf"
-              initial={{ opacity: 0, y: 8 }}
+              initial={{ opacity: 0, y: 24 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.4, ease, delay: 0.25 }}
-              className="btn btn-primary mb-auto mt-8 w-fit shrink-0 short:mt-4"
+              transition={{ duration: 0.5, ease, delay: 0.45 }}
+              className="mb-auto mt-8 inline-flex w-fit shrink-0 items-center gap-2 short:mt-4 rounded-full bg-lime px-6 py-3 text-sm font-medium text-black"
             >
               <Download size={14} /> Resume
             </motion.a>

@@ -1,12 +1,18 @@
-import { useState } from "react";
+import { lazy, Suspense, useRef, useState } from "react";
+import { motion, useInView } from "framer-motion";
 import { ArrowUpRight, Mail } from "lucide-react";
 import { contact } from "../data/content";
-import SectionHeading from "./SectionHeading";
+import ErrorBoundary from "./ErrorBoundary";
+
+const Scene3D = lazy(() => import("./Scene3D"));
+
+const ease = [0.22, 1, 0.36, 1];
 
 const fieldClass =
-  "neu-in w-full rounded-xl px-4 py-3 text-base text-white placeholder:text-white/45 outline-none transition-shadow focus:ring-2 focus:ring-lime/60 md:text-sm pointer-coarse:text-base";
+  "w-full rounded-xl border border-white/15 bg-white/[0.04] px-4 py-3 text-base text-white placeholder:text-white/50 outline-none transition focus:border-lime focus:bg-white/[0.07] md:text-sm pointer-coarse:text-base";
 
-const iconBtn = "btn-icon";
+const iconBtn =
+  "grid h-12 w-12 place-items-center rounded-full border border-white/20 text-white/80 transition hover:border-lime hover:bg-lime hover:text-black";
 
 function GithubIcon() {
   return (
@@ -27,6 +33,12 @@ function LinkedinIcon() {
 export default function Contact() {
   const [form, setForm] = useState({ name: "", email: "", message: "" });
 
+  /* the 3D code is large: fetch it only when this section is close, and
+     only draw while it is on screen */
+  const sectionRef = useRef(null);
+  const near = useInView(sectionRef, { once: true, margin: "600px 0px" });
+  const visible = useInView(sectionRef);
+
   const update = (e) =>
     setForm((f) => ({ ...f, [e.target.name]: e.target.value }));
 
@@ -40,17 +52,50 @@ export default function Contact() {
   };
 
   return (
-    <section id="contact" className="mt-24 px-gutter md:mt-36">
-      <SectionHeading
-        title="Let's talk"
-        intro="I'm looking for an entry-level web developer or AI/ML role. If you have an opportunity or a question, send me a message."
-      />
+    <section
+      id="contact"
+      ref={sectionRef}
+      className="relative isolate mt-28 px-gutter py-16 md:mt-44 md:py-24"
+    >
+      {/* 3D floating shapes */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 -z-10 overflow-hidden"
+      >
+        {near && (
+          <ErrorBoundary>
+            <Suspense fallback={null}>
+              <Scene3D active={visible} />
+            </Suspense>
+          </ErrorBoundary>
+        )}
+      </div>
 
-      <div className="mt-10 grid gap-10 md:mt-14 md:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] md:gap-16">
+      <motion.h2
+        initial={{ opacity: 0, y: 40 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, amount: 0.4 }}
+        transition={{ duration: 0.9, ease }}
+        className="font-display text-[14vw] font-black uppercase leading-[0.9] md:text-[min(7vw,11.2rem)]"
+      >
+        <span className="silver-text">Let's</span>{" "}
+        <span className="font-serif font-normal normal-case italic text-white/80">
+          talk
+        </span>
+      </motion.h2>
+
+      <div className="mt-10 grid gap-10 md:mt-16 md:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] md:gap-16">
         <div className="min-w-0">
-          <ul className="space-y-5 text-[15px]">
+          <p className="max-w-md text-sm leading-relaxed text-white/60 md:text-base">
+            I'm looking for an entry-level Web Developer role. If you have an
+            opportunity or a question, send me a message.
+          </p>
+
+          <ul className="mt-8 space-y-4 text-sm">
             <li>
-              <span className="block text-sm text-white/60">Email</span>
+              <span className="block text-xs uppercase tracking-wider text-white/50">
+                Email
+              </span>
               <a
                 href={`mailto:${contact.email}`}
                 className="tap-text break-all text-white transition hover:text-lime"
@@ -59,13 +104,17 @@ export default function Contact() {
               </a>
             </li>
             <li>
-              <span className="block text-sm text-white/60">Location</span>
+              <span className="block text-xs uppercase tracking-wider text-white/50">
+                Location
+              </span>
               <span className="text-white">{contact.location}</span>
             </li>
           </ul>
 
-          <p className="mt-8 text-sm text-white/60">Find me online</p>
-          <div className="mt-4 flex items-center gap-4">
+          <p className="mt-8 text-xs uppercase tracking-wider text-white/50">
+            Find me online
+          </p>
+          <div className="mt-3 flex items-center gap-3">
             <a
               href={contact.github}
               target="_blank"
@@ -96,11 +145,11 @@ export default function Contact() {
 
         <form
           onSubmit={handleSubmit}
-          className="neu min-w-0 rounded-3xl p-5 md:p-8"
+          className="min-w-0 rounded-2xl border border-white/10 bg-white/[0.04] p-5 backdrop-blur md:p-8"
         >
           <div className="space-y-5">
             <div>
-              <label htmlFor="name" className="mb-2 block text-sm text-white/70">
+              <label htmlFor="name" className="mb-2 block text-xs text-white/60">
                 Your name
               </label>
               <input
@@ -116,7 +165,7 @@ export default function Contact() {
               />
             </div>
             <div>
-              <label htmlFor="email" className="mb-2 block text-sm text-white/70">
+              <label htmlFor="email" className="mb-2 block text-xs text-white/60">
                 Your email
               </label>
               <input
@@ -132,7 +181,7 @@ export default function Contact() {
               />
             </div>
             <div>
-              <label htmlFor="message" className="mb-2 block text-sm text-white/70">
+              <label htmlFor="message" className="mb-2 block text-xs text-white/60">
                 Message
               </label>
               <textarea
@@ -150,11 +199,11 @@ export default function Contact() {
 
           <button
             type="submit"
-            className="btn btn-primary mt-6 w-full sm:w-auto"
+            className="mt-6 inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-lime px-6 py-3 text-sm font-medium text-black transition hover:bg-white sm:w-auto"
           >
-            Send message <ArrowUpRight size={16} />
+            Send message <ArrowUpRight size={14} />
           </button>
-          <p className="mt-3 text-sm text-white/60">
+          <p className="mt-3 text-xs text-white/50">
             This opens your email app with the message ready to send.
           </p>
         </form>

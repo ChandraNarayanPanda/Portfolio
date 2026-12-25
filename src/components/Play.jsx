@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { useReducedMotion } from "framer-motion";
-import { Check, Heart, Pause, Play as PlayIcon, RotateCcw, Shield } from "lucide-react";
+import { Check, Heart, Magnet, Pause, Play as PlayIcon, RotateCcw, Shield } from "lucide-react";
 import { skillRows } from "../data/content";
-import SectionHeading from "./SectionHeading";
 
 const SKILLS = [...new Set(skillRows.flat())];
 const BEST_KEY = "stack-catcher-best";
 const LIVES = 3;
 const MISSION_SIZE = 3;
+const MAGNET_TIME = 1.2;
+const MAGNET_RECHARGE = 8;
 
 /* the site palette; the soft coral is only for bugs, so danger reads at a glance */
 const C = {
@@ -20,9 +21,8 @@ const C = {
   bug: "#d9826b",
 };
 const CHIP = [
-  [C.moss, C.text],
   [C.sage, C.text],
-  [C.pine, C.text],
+  [C.moss, C.text],
 ];
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -83,10 +83,14 @@ function createGame(canvas, { onHud, onOver, reduce }) {
       shipped: 0,
       mission: newMission(),
       got: [],
+      magnetUntil: 0,
+      magnetAt: 0,
+      magnetShown: true,
       spawnIn: 0.4,
       items: [],
       bits: [],
       texts: [],
+      rings: [],
       caught: {},
       px: W / 2,
       target: W / 2,
@@ -105,6 +109,7 @@ function createGame(canvas, { onHud, onOver, reduce }) {
       level: s.level,
       shield: s.shield,
       shipped: s.shipped,
+      magnet: s.time >= s.magnetAt,
       mission: s.mission.map((label) => ({ label, got: s.got.includes(label) })),
     });
 
@@ -138,9 +143,9 @@ function createGame(canvas, { onHud, onOver, reduce }) {
       const label = wanted ? pick(missing) : pick(SKILLS);
       ctx.font = "600 13px Inter, system-ui, sans-serif";
       const [bg, fg] = pick(CHIP);
-      item = { kind: "skill", label, bg, fg, w: ctx.measureText(label).width + 26, h: 30 };
+      item = { kind: "skill", label, bg, fg, w: ctx.measureText(label).width + 24, h: 28 };
     }
-    item.x = clamp(Math.random() * W, item.w / 2 + 10, W - item.w / 2 - 10);
+    item.x = clamp(Math.random() * W, item.w / 2 + 8, W - item.w / 2 - 8);
     item.y = -item.h;
     item.vy = H * (0.27 + Math.random() * 0.12);
     item.sway = Math.random() * Math.PI * 2;
@@ -186,7 +191,7 @@ function createGame(canvas, { onHud, onOver, reduce }) {
         s.combo = 0;
         s.shakeUntil = s.time + 0.28;
         s.flashUntil = s.time + 0.18;
-        float(it.x, y, "Bug  -1 life", C.bug);
+        float(it.x, y, "Bug!  -1 life", C.bug);
         burst(it.x, y, C.bug);
         navigator.vibrate?.(60);
       }
@@ -206,12 +211,28 @@ function createGame(canvas, { onHud, onOver, reduce }) {
     hud();
   };
 
+  /* pulls nearby good things onto the paddle for a moment, then recharges */
+  const magnet = () => {
+    if (!s.running || s.time < s.magnetAt) return false;
+    s.magnetUntil = s.time + MAGNET_TIME;
+    s.magnetAt = s.time + MAGNET_RECHARGE;
+    s.magnetShown = false;
+    if (!reduce) for (let i = 0; i < 3; i++) s.rings.push({ r: 10, delay: i * 0.15, life: 1 });
+    float(s.px, paddleY() - 40, "Magnet", C.cream);
+    hud();
+    return true;
+  };
+
   const update = (dt) => {
     s.time += dt;
     const level = 1 + Math.floor(s.time / 20);
     if (level !== s.level) {
       s.level = level;
       float(W / 2, H * 0.4, `Level ${level}`, C.cream, 24);
+      hud();
+    }
+    if (!s.magnetShown && s.time >= s.magnetAt) {
+      s.magnetShown = true;
       hud();
     }
     const speed = 1 + 0.14 * (s.level - 1);
@@ -230,9 +251,14 @@ function createGame(canvas, { onHud, onOver, reduce }) {
     s.px += (s.target - s.px) * Math.min(1, dt * 18);
 
     const py = paddleY();
+    const pulling = s.magnetUntil > s.time;
     s.items = s.items.filter((it) => {
       it.y += it.vy * speed * dt;
       it.sway += dt * 2;
+      if (pulling && it.kind !== "bug" && it.y > H * 0.25) {
+        it.x += (s.px - it.x) * Math.min(1, dt * 7);
+        it.y += (py - it.y) * Math.min(1, dt * 3);
+      }
       const bottom = it.y + it.h / 2;
       if (bottom >= py && it.y - it.h / 2 <= py + 14 && Math.abs(it.x - s.px) <= s.pw / 2 + it.w / 2) {
         collect(it);
@@ -260,6 +286,15 @@ function createGame(canvas, { onHud, onOver, reduce }) {
       t.y -= 36 * dt;
       return t.life > 0;
     });
+    s.rings = s.rings.filter((r) => {
+      if (r.delay > 0) {
+        r.delay -= dt;
+        return true;
+      }
+      r.r += W * 0.5 * dt;
+      r.life -= dt * 1.4;
+      return r.life > 0;
+    });
 
     if (s.lives <= 0) {
       s.running = false;
@@ -267,31 +302,20 @@ function createGame(canvas, { onHud, onOver, reduce }) {
     }
   };
 
-  /* soft raised shape, like the rest of the site */
-  const raised = (paint) => {
-    if (!reduce) {
-      ctx.shadowColor = "rgba(4,10,7,0.8)";
-      ctx.shadowBlur = 10;
-      ctx.shadowOffsetX = 3;
-      ctx.shadowOffsetY = 4;
-    }
-    paint();
-    ctx.shadowColor = "transparent";
-    ctx.shadowBlur = 0;
-    ctx.shadowOffsetX = 0;
-    ctx.shadowOffsetY = 0;
-  };
-
   const drawItem = (it) => {
     const x = it.x + (reduce ? 0 : Math.sin(it.sway) * 3);
     const y = it.y;
     if (it.kind === "skill") {
       const wanted = s.mission.includes(it.label) && !s.got.includes(it.label);
-      raised(() => {
-        pill(ctx, x - it.w / 2, y - it.h / 2, it.w, it.h, 10);
-        ctx.fillStyle = wanted ? C.cream : it.bg;
-        ctx.fill();
-      });
+      pill(ctx, x - it.w / 2, y - it.h / 2, it.w, it.h, it.h / 2);
+      ctx.fillStyle = wanted ? C.cream : it.bg;
+      ctx.fill();
+      if (wanted) {
+        pill(ctx, x - it.w / 2 - 4, y - it.h / 2 - 4, it.w + 8, it.h + 8, it.h / 2 + 4);
+        ctx.strokeStyle = "rgba(199,203,184,0.5)";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
       ctx.fillStyle = wanted ? C.ink : it.fg;
       ctx.font = "600 13px Inter, system-ui, sans-serif";
       ctx.textAlign = "center";
@@ -309,13 +333,10 @@ function createGame(canvas, { onHud, onOver, reduce }) {
           ctx.stroke();
         }
       }
-      raised(() => {
-        ctx.fillStyle = C.bug;
-        ctx.beginPath();
-        ctx.ellipse(x, y + 2, 9, 12, 0, 0, Math.PI * 2);
-        ctx.fill();
-      });
       ctx.fillStyle = C.bug;
+      ctx.beginPath();
+      ctx.ellipse(x, y + 2, 9, 12, 0, 0, Math.PI * 2);
+      ctx.fill();
       ctx.beginPath();
       ctx.arc(x, y - 11, 6, 0, Math.PI * 2);
       ctx.fill();
@@ -326,11 +347,9 @@ function createGame(canvas, { onHud, onOver, reduce }) {
       ctx.lineTo(x, y + 13);
       ctx.stroke();
     } else if (it.kind === "coffee") {
-      raised(() => {
-        ctx.fillStyle = C.cream;
-        pill(ctx, x - 11, y - 8, 20, 20, 4);
-        ctx.fill();
-      });
+      ctx.fillStyle = C.cream;
+      pill(ctx, x - 11, y - 8, 20, 20, 4);
+      ctx.fill();
       ctx.strokeStyle = C.cream;
       ctx.lineWidth = 3;
       ctx.beginPath();
@@ -345,32 +364,29 @@ function createGame(canvas, { onHud, onOver, reduce }) {
         ctx.stroke();
       }
     } else if (it.kind === "shield") {
-      raised(() => {
-        ctx.fillStyle = C.sage;
-        ctx.beginPath();
-        ctx.moveTo(x, y - 15);
-        ctx.lineTo(x + 13, y - 9);
-        ctx.quadraticCurveTo(x + 12, y + 9, x, y + 16);
-        ctx.quadraticCurveTo(x - 12, y + 9, x - 13, y - 9);
-        ctx.closePath();
-        ctx.fill();
-      });
+      ctx.fillStyle = C.sage;
+      ctx.beginPath();
+      ctx.moveTo(x, y - 15);
+      ctx.lineTo(x + 13, y - 9);
+      ctx.quadraticCurveTo(x + 12, y + 9, x, y + 16);
+      ctx.quadraticCurveTo(x - 12, y + 9, x - 13, y - 9);
+      ctx.closePath();
+      ctx.fill();
       ctx.strokeStyle = C.text;
       ctx.lineWidth = 2;
+      ctx.lineCap = "round";
       ctx.beginPath();
       ctx.moveTo(x - 5, y);
       ctx.lineTo(x - 1, y + 4);
       ctx.lineTo(x + 6, y - 4);
       ctx.stroke();
     } else if (it.kind === "heart") {
-      raised(() => {
-        ctx.fillStyle = C.cream;
-        ctx.beginPath();
-        ctx.moveTo(x, y + 10);
-        ctx.bezierCurveTo(x - 16, y - 2, x - 9, y - 14, x, y - 6);
-        ctx.bezierCurveTo(x + 9, y - 14, x + 16, y - 2, x, y + 10);
-        ctx.fill();
-      });
+      ctx.fillStyle = C.cream;
+      ctx.beginPath();
+      ctx.moveTo(x, y + 10);
+      ctx.bezierCurveTo(x - 16, y - 2, x - 9, y - 14, x, y - 6);
+      ctx.bezierCurveTo(x + 9, y - 14, x + 16, y - 2, x, y + 10);
+      ctx.fill();
     }
   };
 
@@ -384,16 +400,46 @@ function createGame(canvas, { onHud, onOver, reduce }) {
       ctx.translate((Math.random() - 0.5) * 10, (Math.random() - 0.5) * 10);
     }
 
+    /* faint grid, like graph paper */
+    ctx.strokeStyle = "rgba(199,203,184,0.05)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let x = 40; x < W; x += 40) {
+      ctx.moveTo(x + 0.5, 0);
+      ctx.lineTo(x + 0.5, H);
+    }
+    for (let y = 40; y < H; y += 40) {
+      ctx.moveTo(0, y + 0.5);
+      ctx.lineTo(W, y + 0.5);
+    }
+    ctx.stroke();
+
     s.items.forEach(drawItem);
+
+    const py = paddleY();
+
+    /* magnet waves */
+    s.rings.forEach((r) => {
+      if (r.delay > 0) return;
+      ctx.globalAlpha = Math.max(0, r.life) * 0.6;
+      ctx.strokeStyle = C.cream;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(s.px, py + 7, r.r, Math.PI, Math.PI * 2);
+      ctx.stroke();
+    });
+    ctx.globalAlpha = 1;
 
     /* paddle */
     const wide = s.wideUntil > s.time;
-    const py = paddleY();
-    raised(() => {
-      pill(ctx, s.px - s.pw / 2, py, s.pw, 14, 7);
-      ctx.fillStyle = C.cream;
-      ctx.fill();
-    });
+    if (!reduce) {
+      ctx.shadowColor = wide || s.magnetUntil > s.time ? "rgba(199,203,184,0.8)" : "rgba(199,203,184,0.45)";
+      ctx.shadowBlur = wide ? 24 : 14;
+    }
+    pill(ctx, s.px - s.pw / 2, py, s.pw, 14, 7);
+    ctx.fillStyle = C.cream;
+    ctx.fill();
+    ctx.shadowBlur = 0;
     if (s.shield) {
       pill(ctx, s.px - s.pw / 2 - 5, py - 5, s.pw + 10, 24, 12);
       ctx.strokeStyle = C.sage;
@@ -417,7 +463,8 @@ function createGame(canvas, { onHud, onOver, reduce }) {
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     s.texts.forEach((t) => {
-      ctx.font = t.size > 18 ? `800 ${t.size}px Archivo, Inter, sans-serif` : `700 ${t.size}px Inter, system-ui, sans-serif`;
+      ctx.font =
+        t.size > 18 ? `900 ${t.size}px Archivo, Inter, sans-serif` : `700 ${t.size}px Inter, system-ui, sans-serif`;
       ctx.globalAlpha = Math.max(0, Math.min(1, t.life * 1.5));
       ctx.fillStyle = t.color;
       /* keep messages near the edge fully on the board */
@@ -476,6 +523,7 @@ function createGame(canvas, { onHud, onOver, reduce }) {
   return {
     keys,
     resize,
+    magnet,
     start() {
       reset();
       hud();
@@ -500,43 +548,10 @@ function createGame(canvas, { onHud, onOver, reduce }) {
 
 function Stat({ label, children }) {
   return (
-    <div className="neu-in min-w-0 rounded-xl px-2 py-2.5 text-center">
-      <div className="text-xs text-white/60">{label}</div>
-      <div className="mt-0.5 font-display text-xl font-extrabold tabular-nums text-white md:text-2xl">
-        {children}
-      </div>
+    <div className="min-w-0">
+      <div className="text-[11px] uppercase tracking-wider text-white/65">{label}</div>
+      <div className="mt-0.5 font-display text-xl font-black tabular-nums md:text-2xl">{children}</div>
     </div>
-  );
-}
-
-/* small pictures of each falling thing, for the rules */
-function Legend() {
-  const row = "flex items-center gap-3 text-left text-sm text-white/80";
-  return (
-    <ul className="mx-auto mt-5 grid max-w-sm gap-3 short:hidden">
-      <li className={row}>
-        <span className="grid h-7 w-14 shrink-0 place-items-center rounded-lg bg-lime text-[11px] font-semibold text-black">
-          React.js
-        </span>
-        Catch skills. Cream ones finish your stack.
-      </li>
-      <li className={row}>
-        <svg aria-hidden viewBox="0 0 32 32" className="h-7 w-14 shrink-0">
-          <g stroke={C.bug} strokeWidth="2" strokeLinecap="round">
-            <path d="M10 10l-5-3M10 16H4M10 22l-5 3M22 10l5-3M22 16h6M22 22l5 3" />
-          </g>
-          <ellipse cx="16" cy="18" rx="7" ry="9" fill={C.bug} />
-          <circle cx="16" cy="8" r="4.5" fill={C.bug} />
-        </svg>
-        Dodge bugs. Three and the round is over.
-      </li>
-      <li className={row}>
-        <span className="grid w-14 shrink-0 place-items-center text-white/80">
-          <Shield size={20} aria-hidden />
-        </span>
-        A shield blocks the next bug. Coffee widens the paddle.
-      </li>
-    </ul>
   );
 }
 
@@ -547,8 +562,12 @@ const EMPTY_HUD = {
   level: 1,
   shield: false,
   shipped: 0,
+  magnet: true,
   mission: [],
 };
+
+const roundBtn =
+  "grid size-11 place-items-center rounded-full border border-white/20 text-white/80 transition hover:bg-lime hover:text-black";
 
 export default function Play() {
   const reduce = useReducedMotion();
@@ -556,6 +575,7 @@ export default function Play() {
   const canvasRef = useRef(null);
   const gameRef = useRef(null);
   const statusRef = useRef("idle");
+  const lastTapRef = useRef(0);
   const [status, setStatusState] = useState("idle");
   const [hud, setHud] = useState(EMPTY_HUD);
   const [best, setBest] = useState(readBest);
@@ -634,10 +654,22 @@ export default function Play() {
     }
   };
 
+  const fireMagnet = () => {
+    if (statusRef.current === "running") gameRef.current.magnet();
+  };
+
   const aim = (e) => {
     if (statusRef.current !== "running") return;
     const r = canvasRef.current.getBoundingClientRect();
     gameRef.current.aim(e.clientX - r.left);
+  };
+
+  /* a double tap on the board fires the magnet */
+  const onDown = (e) => {
+    aim(e);
+    const now = performance.now();
+    if (now - lastTapRef.current < 320) fireMagnet();
+    lastTapRef.current = now;
   };
 
   const onKey = (e, down) => {
@@ -650,7 +682,10 @@ export default function Play() {
       return;
     }
     if (!down) return;
-    if (k === "p" || k === "P" || (k === "Escape" && statusRef.current === "running")) {
+    if (statusRef.current === "running" && (k === " " || k === "ArrowUp" || k === "w" || k === "W")) {
+      e.preventDefault();
+      fireMagnet();
+    } else if (k === "p" || k === "P" || (k === "Escape" && statusRef.current === "running")) {
       togglePause();
     } else if ((k === " " || k === "Enter") && e.target === boardRef.current) {
       e.preventDefault();
@@ -663,25 +698,66 @@ export default function Play() {
   const inRound = status === "running" || status === "paused";
 
   return (
-    <section id="play" className="mt-24 px-gutter md:mt-36">
-      <SectionHeading
-        title="Take a break"
-        intro="A small game I built for this site. Catch the tools I work with, finish the stack, and dodge the bugs."
-      />
-
-      <div className="neu mt-10 rounded-3xl p-3 md:mt-14 md:p-5">
-        {/* scores */}
-        <div className="grid grid-cols-4 gap-2 md:gap-4">
-          <Stat label="Score">{hud.score}</Stat>
-          <Stat label="Combo">{hud.combo}</Stat>
-          <Stat label="Level">{hud.level}</Stat>
-          <Stat label="Best">{best}</Stat>
+    <section id="play" className="mt-28 md:mt-44">
+      <div className="px-gutter">
+        <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+          <h2 className="font-display text-[14vw] font-black uppercase leading-none md:text-[min(6vw,9.6rem)]">
+            <span className="silver-text">Take a</span>{" "}
+            <span className="font-serif font-normal normal-case italic text-white/80">break</span>
+          </h2>
+          <p className="max-w-sm text-sm leading-relaxed text-white/60">
+            A small game I built for this site. Catch the tools I work with,
+            finish the stack, dodge the bugs, and use the magnet when it counts.
+          </p>
         </div>
 
-        {/* stack to finish, lives, pause */}
-        <div className="mt-3 flex min-h-11 flex-wrap items-center justify-between gap-3 px-1 md:mt-4">
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <span className="text-sm text-white/65">
+        <div className="mt-12 overflow-hidden rounded-2xl border border-white/10 bg-pine/40 md:mt-16">
+          <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 border-b border-white/10 px-5 py-4 md:px-8">
+            <div className="flex flex-wrap gap-x-8 gap-y-3">
+              <Stat label="Score">{hud.score}</Stat>
+              <Stat label="Combo">{hud.combo}</Stat>
+              <Stat label="Level">{hud.level}</Stat>
+              <Stat label="Best">{best}</Stat>
+            </div>
+            <div className="flex items-center gap-3">
+              {hud.shield && <Shield size={18} className="text-lime" aria-label="Shield ready" />}
+              <div className="flex gap-1.5" role="img" aria-label={`${hud.lives} of ${LIVES} lives left`}>
+                {Array.from({ length: LIVES }, (_, i) => (
+                  <Heart
+                    key={i}
+                    size={18}
+                    aria-hidden
+                    className={i < hud.lives ? "fill-lime text-lime" : "text-white/25"}
+                  />
+                ))}
+              </div>
+              {inRound && (
+                <>
+                  <button
+                    type="button"
+                    onClick={fireMagnet}
+                    disabled={!hud.magnet || !playing}
+                    aria-label={hud.magnet ? "Use magnet" : "Magnet recharging"}
+                    className={`${roundBtn} disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-white/80`}
+                  >
+                    <Magnet size={16} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={togglePause}
+                    aria-label={playing ? "Pause game" : "Resume game"}
+                    className={roundBtn}
+                  >
+                    {playing ? <Pause size={16} /> : <PlayIcon size={16} />}
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+
+          {/* the stack to finish */}
+          <div className="flex min-h-12 flex-wrap items-center gap-2 border-b border-white/10 px-5 py-2.5 md:px-8">
+            <span className="text-[11px] uppercase tracking-wider text-white/65">
               {inRound
                 ? `Ship this stack${hud.shipped ? ` · ${hud.shipped} shipped` : ""}`
                 : "Ship a stack of 3 skills for a bonus"}
@@ -691,11 +767,9 @@ export default function Play() {
                 {hud.mission.map((m) => (
                   <li
                     key={m.label}
-                    className={
-                      m.got
-                        ? "inline-flex items-center gap-1 rounded-lg bg-lime px-2 py-1 text-xs font-medium text-black"
-                        : "chip"
-                    }
+                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs ${
+                      m.got ? "bg-lime font-medium text-black" : "border border-white/20 text-white/80"
+                    }`}
                   >
                     {m.got && <Check size={12} aria-label="caught" />}
                     {m.label}
@@ -704,106 +778,89 @@ export default function Play() {
               </ul>
             )}
           </div>
-          <div className="flex items-center gap-3">
-            {hud.shield && <Shield size={18} className="text-white/80" aria-label="Shield ready" />}
-            <div className="flex gap-1" role="img" aria-label={`${hud.lives} of ${LIVES} lives left`}>
-              {Array.from({ length: LIVES }, (_, i) => (
-                <Heart
-                  key={i}
-                  size={18}
-                  aria-hidden
-                  className={i < hud.lives ? "fill-lime text-lime" : "text-white/25"}
-                />
-              ))}
-            </div>
-            {inRound && (
-              <button
-                type="button"
-                onClick={togglePause}
-                aria-label={playing ? "Pause game" : "Resume game"}
-                className="btn-icon !size-11"
-              >
-                {playing ? <Pause size={16} /> : <PlayIcon size={16} />}
-              </button>
+
+          <div
+            ref={boardRef}
+            tabIndex={0}
+            role="group"
+            aria-label="Stack Catcher game board"
+            aria-describedby="play-help"
+            onKeyDown={(e) => onKey(e, true)}
+            onKeyUp={(e) => onKey(e, false)}
+            onPointerMove={aim}
+            onPointerDown={onDown}
+            className={`relative aspect-[4/5] max-h-[78svh] w-full outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lime/70 sm:aspect-[16/10] lg:aspect-[16/7] short:aspect-auto short:h-[85svh] ${
+              playing ? "touch-none" : "touch-pan-y"
+            }`}
+          >
+            <canvas ref={canvasRef} aria-hidden className="absolute inset-0 h-full w-full" />
+
+            {status !== "running" && (
+              <div className="absolute inset-0 grid place-items-center overflow-y-auto bg-black/55 p-5 text-center backdrop-blur-[2px]">
+                <div className="max-w-md">
+                  {status === "idle" && (
+                    <>
+                      <p className="font-display text-3xl font-black uppercase md:text-5xl">
+                        <span className="silver-text">Stack</span>{" "}
+                        <span className="font-serif font-normal normal-case italic text-white/80">catcher</span>
+                      </p>
+                      <ul className="mx-auto mt-4 max-w-xs list-disc space-y-1.5 pl-4 text-left text-sm text-white/80 short:hidden">
+                        <li>Catch skills for points. Every 5 in a row raises the multiplier.</li>
+                        <li>Catch the 3 highlighted skills to ship a stack for a big bonus.</li>
+                        <li>Magnet: double-tap, press Space or tap the magnet button.</li>
+                        <li>A shield blocks one bug. Coffee widens your paddle.</li>
+                        <li>Catch 3 bugs and the round is over.</li>
+                      </ul>
+                    </>
+                  )}
+                  {status === "paused" && (
+                    <p className="font-serif text-3xl italic text-white/90 md:text-4xl">Paused</p>
+                  )}
+                  {status === "over" && result && (
+                    <>
+                      <p className="font-serif text-2xl italic text-white/80 md:text-3xl">Game over</p>
+                      <p className="mt-1 font-display text-5xl font-black tabular-nums md:text-7xl">
+                        <span className="silver-text">{result.score}</span>
+                      </p>
+                      <p className="mt-2 text-sm text-white/75">
+                        {result.newBest ? "New best score!" : `Best: ${best}`} · level {result.level} ·{" "}
+                        {result.shipped} {result.shipped === 1 ? "stack" : "stacks"} shipped
+                      </p>
+                      {result.list.length > 0 && (
+                        <ul
+                          aria-label="Skills you caught"
+                          className="mt-4 flex max-h-24 flex-wrap justify-center gap-1.5 overflow-hidden short:hidden"
+                        >
+                          {result.list.slice(0, 8).map(([name, n]) => (
+                            <li key={name} className="rounded-full border border-white/15 px-2.5 py-1 text-xs text-white/80">
+                              {name} ×{n}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </>
+                  )}
+                  <button
+                    type="button"
+                    onClick={status === "paused" ? togglePause : start}
+                    className="tap mt-6 inline-flex items-center gap-2 rounded-full bg-lime px-6 py-3 text-sm font-medium text-black transition hover:bg-white"
+                  >
+                    {status === "over" ? <RotateCcw size={15} /> : <PlayIcon size={15} />}
+                    {status === "idle" ? "Start game" : status === "paused" ? "Resume" : "Play again"}
+                  </button>
+                </div>
+              </div>
             )}
           </div>
         </div>
 
-        {/* board */}
-        <div
-          ref={boardRef}
-          tabIndex={0}
-          role="group"
-          aria-label="Stack Catcher game board"
-          aria-describedby="play-help"
-          onKeyDown={(e) => onKey(e, true)}
-          onKeyUp={(e) => onKey(e, false)}
-          onPointerMove={aim}
-          onPointerDown={aim}
-          className={`neu-in relative mt-3 aspect-[4/5] max-h-[72svh] w-full overflow-hidden rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lime/70 sm:aspect-[16/10] md:mt-4 lg:aspect-[16/7] short:aspect-auto short:h-[80svh] ${
-            playing ? "touch-none" : "touch-pan-y"
-          }`}
-        >
-          <canvas ref={canvasRef} aria-hidden className="absolute inset-0 h-full w-full" />
-
-          {!playing && (
-            <div className="absolute inset-0 grid place-items-center overflow-y-auto bg-surface/85 p-5 text-center">
-              <div className="max-w-md">
-                {status === "idle" && (
-                  <>
-                    <p className="font-display text-3xl font-extrabold tracking-[-0.02em] text-white md:text-5xl">
-                      Stack catcher
-                    </p>
-                    <Legend />
-                  </>
-                )}
-                {status === "paused" && (
-                  <p className="font-display text-3xl font-extrabold text-white md:text-4xl">Paused</p>
-                )}
-                {status === "over" && result && (
-                  <>
-                    <p className="text-lg text-white/75">Game over</p>
-                    <p className="mt-1 font-display text-6xl font-extrabold tabular-nums text-white md:text-7xl">
-                      {result.score}
-                    </p>
-                    <p className="mt-2 text-sm text-white/75">
-                      {result.newBest ? "New best score" : `Best ${best}`} · level {result.level} ·{" "}
-                      {result.shipped} {result.shipped === 1 ? "stack" : "stacks"} shipped
-                    </p>
-                    {result.list.length > 0 && (
-                      <ul
-                        aria-label="Skills you caught"
-                        className="mt-4 flex max-h-20 flex-wrap justify-center gap-1.5 overflow-hidden short:hidden"
-                      >
-                        {result.list.slice(0, 8).map(([name, n]) => (
-                          <li key={name} className="chip">
-                            {name} ×{n}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </>
-                )}
-                <button
-                  type="button"
-                  onClick={status === "paused" ? togglePause : start}
-                  className="btn btn-primary mt-6"
-                >
-                  {status === "over" ? <RotateCcw size={16} /> : <PlayIcon size={16} />}
-                  {status === "idle" ? "Start game" : status === "paused" ? "Resume" : "Play again"}
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
+        <p id="play-help" className="mt-4 text-sm text-white/60">
+          Move with your mouse, the arrow keys or your finger. Space or a double tap fires the magnet. Press P to pause.
+        </p>
+        <p className="sr-only" aria-live="polite">
+          {said}
+        </p>
       </div>
-
-      <p id="play-help" className="mt-4 text-sm text-white/60">
-        Move with your mouse, the arrow keys or your finger. Press P to pause.
-      </p>
-      <p className="sr-only" aria-live="polite">
-        {said}
-      </p>
     </section>
   );
 }

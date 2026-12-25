@@ -1,19 +1,83 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import {
+  motion,
+  useMotionValue,
+  useMotionTemplate,
+  useSpring,
+  useReducedMotion,
+} from "framer-motion";
 import { ArrowUpRight } from "lucide-react";
 import { projects, githubProfile } from "../data/content";
 import PreviewVideo from "./PreviewVideo";
-import SectionHeading from "./SectionHeading";
 
-/* a raised frame around the picture; the picture itself stays still */
-function Frame({ children, badge }) {
+const ease = [0.22, 1, 0.36, 1];
+
+function Tilt({ children, badge }) {
+  const ref = useRef(null);
+  const reduce = useReducedMotion();
+  const rx = useMotionValue(0);
+  const ry = useMotionValue(0);
+  const gx = useMotionValue(50);
+  const gy = useMotionValue(50);
+  const srx = useSpring(rx, { stiffness: 150, damping: 18 });
+  const sry = useSpring(ry, { stiffness: 150, damping: 18 });
+  const glare = useMotionTemplate`radial-gradient(380px circle at ${gx}% ${gy}%, rgba(199,203,184,0.18), transparent 55%)`;
+
+  const onLeave = () => {
+    rx.set(0);
+    ry.set(0);
+    gx.set(50);
+    gy.set(50);
+  };
+
+  const onMove = (e) => {
+    if (reduce || e.pointerType === "touch") return;
+    /* lie flat under a button, so it does not move away from the pointer */
+    if (e.target.closest("button")) return onLeave();
+    const r = ref.current.getBoundingClientRect();
+    const px = (e.clientX - r.left) / r.width;
+    const py = (e.clientY - r.top) / r.height;
+    ry.set((px - 0.5) * 18);
+    rx.set((0.5 - py) * 18);
+    gx.set(px * 100);
+    gy.set(py * 100);
+  };
+
   return (
-    <div className="neu relative rounded-3xl p-2">
-      <div className="relative overflow-hidden rounded-2xl bg-pine">{children}</div>
-      {badge && (
-        <span className="absolute bottom-4 left-4 rounded-md bg-black/75 px-2 py-1 text-[11px] text-white/80">
-          {badge}
-        </span>
-      )}
+    <div
+      ref={ref}
+      onPointerMove={onMove}
+      onPointerLeave={onLeave}
+      className="relative"
+      style={{ perspective: 1000 }}
+    >
+      <div
+        aria-hidden
+        className="pointer-events-none absolute -inset-y-4 inset-x-[max(-16px,-3vw)] rounded-3xl bg-lime/20 opacity-0 blur-2xl transition-opacity duration-500 group-hover:opacity-100"
+      />
+
+      <motion.div
+        style={{ rotateX: srx, rotateY: sry, transformStyle: "preserve-3d" }}
+        className="relative"
+      >
+        <div className="relative overflow-hidden rounded-lg border border-white/10 bg-pine shadow-[0_30px_60px_-20px_rgba(6,14,10,0.9)]">
+          {children}
+          <motion.div
+            aria-hidden
+            className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
+            style={{ background: glare }}
+          />
+        </div>
+
+        {badge && (
+          <span
+            className="absolute bottom-3 left-3 rounded-full bg-black/70 px-2.5 py-1 text-[10px] text-white/80 backdrop-blur"
+            style={{ transform: "translateZ(50px)" }}
+          >
+            {badge}
+          </span>
+        )}
+      </motion.div>
     </div>
   );
 }
@@ -21,20 +85,20 @@ function Frame({ children, badge }) {
 function Thumb({ project }) {
   if (!project.image) {
     return (
-      <Frame>
+      <Tilt>
         <div
           aria-hidden
-          className="grid aspect-video place-items-center"
+          className="grid aspect-video place-items-center bg-gradient-to-br from-white/10 to-white/[0.02]"
         >
-          <span className="font-display text-[30vw] font-black leading-none text-white/20 md:text-[10vw]">
+          <span className="silver-text font-display text-[30vw] font-black leading-none md:text-[10vw]">
             {project.title[0]}
           </span>
         </div>
-      </Frame>
+      </Tilt>
     );
   }
   return (
-    <Frame badge={project.realShot ? null : "Preview artwork"}>
+    <Tilt badge={project.realShot ? null : "Preview artwork"}>
       <img
         src={project.image}
         srcSet={`${project.image.replace(".webp", "-800.webp")} 800w, ${project.image} 1376w`}
@@ -44,10 +108,10 @@ function Thumb({ project }) {
         width="1000"
         height="558"
         loading="lazy"
-        className="aspect-video w-full object-cover"
+        className="aspect-video w-full object-cover transition duration-700 group-hover:scale-105"
       />
       {project.video && <PreviewVideo src={project.video} title={project.title} />}
-    </Frame>
+    </Tilt>
   );
 }
 
@@ -56,41 +120,53 @@ function Card({ project, index }) {
   const hasLinks = project.live || project.github;
 
   return (
-    <article className="grid items-center gap-6 md:grid-cols-2 md:gap-16">
+    <motion.article
+      initial={{ opacity: 0, y: 50 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.25 }}
+      transition={{ duration: 0.9, ease }}
+      className="group grid items-center gap-8 md:grid-cols-2 md:gap-16"
+    >
       <div className={flip ? "md:order-2" : "md:order-1"}>
         <Thumb project={project} />
       </div>
 
       <div className={flip ? "md:order-1" : "md:order-2"}>
-        <p className="text-sm tabular-nums text-white/60">
+        <p className="text-xs font-semibold tabular-nums text-lime">
           {String(index + 1).padStart(2, "0")}
         </p>
-        <h3 className="mt-1 [overflow-wrap:anywhere] font-display text-[1.75rem] font-extrabold leading-[1.1] tracking-[-0.01em] text-white md:text-4xl">
-          {project.title}
+        <h3 className="mt-2 [overflow-wrap:anywhere] font-display text-3xl font-black uppercase leading-[1.05] md:text-[min(3rem,4.4vw)]">
+          {project.title}{" "}
+          <em className="font-serif text-[0.9em] font-normal normal-case italic text-white/80">
+            {project.accent}
+          </em>
         </h3>
-        <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-white/70 md:text-base">
+        <p className="mt-4 max-w-4xl text-sm leading-relaxed text-white/60 md:text-[15px]">
           {project.description}
         </p>
 
         {project.tech.length > 0 && (
-          <ul className="mt-5 flex flex-wrap gap-2" aria-label="Technologies used">
+          <ul className="mt-4 flex flex-wrap gap-2" aria-label="Technologies used">
             {project.tech.map((t) => (
-              <li key={t} className="chip">
+              <li
+                key={t}
+                className="rounded-full border border-white/15 px-3 py-1 text-[11px] text-white/70"
+              >
                 {t}
               </li>
             ))}
           </ul>
         )}
 
-        <div className="mt-6 flex flex-wrap items-center gap-4">
+        <div className="mt-6 flex flex-wrap items-center gap-3">
           {project.live && (
             <a
               href={project.live}
               target="_blank"
               rel="noopener noreferrer"
-              className="btn btn-primary"
+              className="tap inline-flex items-center gap-1.5 rounded-full bg-lime px-5 py-2.5 text-sm font-medium text-black transition hover:bg-white"
             >
-              Live demo <ArrowUpRight size={16} />
+              Live Demo <ArrowUpRight size={14} />
             </a>
           )}
           {project.github && (
@@ -98,19 +174,19 @@ function Card({ project, index }) {
               href={project.github}
               target="_blank"
               rel="noopener noreferrer"
-              className="btn btn-soft"
+              className="tap inline-flex items-center gap-1.5 rounded-full border border-white/25 px-5 py-2.5 text-sm text-white/90 transition hover:bg-white hover:text-black"
             >
-              GitHub <ArrowUpRight size={16} />
+              GitHub <ArrowUpRight size={14} />
             </a>
           )}
           {!hasLinks && (
-            <span className="chip">
+            <span className="rounded-full border border-dashed border-white/25 px-4 py-2 text-xs text-white/50">
               Links coming soon
             </span>
           )}
         </div>
       </div>
-    </article>
+    </motion.article>
   );
 }
 
@@ -134,21 +210,32 @@ export default function Projects() {
     : shown;
 
   return (
-    <section id="projects" className="mt-24 md:mt-36">
-      <div className="px-gutter">
-        <SectionHeading
-          title="Selected projects"
-          intro="Things I have built and published, each with a live demo and its source code."
-        >
-          <a
-            href={githubProfile}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn btn-soft"
-          >
-            All on GitHub <ArrowUpRight size={16} />
-          </a>
-        </SectionHeading>
+    <section id="projects" className="mt-28 md:mt-44">
+      <div aria-hidden className="h-2 w-full bg-lime" />
+
+      <div className="px-gutter pt-16 md:pt-24">
+        <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+          <h2 className="font-display text-[14vw] font-black uppercase leading-none md:text-[min(6vw,9.6rem)]">
+            <span className="silver-text">Selected</span>{" "}
+            <span className="font-serif font-normal normal-case italic text-white/80">
+              work
+            </span>
+          </h2>
+          <div className="max-w-sm">
+            <p className="text-sm leading-relaxed text-white/60">
+              Projects I have built and published, with source code and live
+              demos.
+            </p>
+            <a
+              href={githubProfile}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="tap mt-4 inline-flex items-center gap-1.5 rounded-full bg-lime px-5 py-2 text-sm font-medium text-black transition hover:bg-white"
+            >
+              All on GitHub <ArrowUpRight size={14} />
+            </a>
+          </div>
+        </div>
 
         {showFilters && (
           <div
@@ -163,7 +250,11 @@ export default function Projects() {
                 role="tab"
                 aria-selected={filter === f.id}
                 onClick={() => setFilter(f.id)}
-                className={`btn ${filter === f.id ? "neu-in text-white" : "btn-soft"}`}
+                className={`tap rounded-full border px-5 py-2 text-sm transition ${
+                  filter === f.id
+                    ? "border-lime bg-lime text-black"
+                    : "border-white/20 text-white/70 hover:border-white/50 hover:text-white"
+                }`}
               >
                 {f.label}
               </button>
@@ -181,11 +272,11 @@ export default function Projects() {
           ))}
         </div>
 
-        <div className="neu-in mt-20 rounded-3xl p-6 text-center md:mt-28 md:p-12">
-          <p className="text-xl font-semibold text-white md:text-2xl">
+        <div className="mt-20 rounded-2xl border border-dashed border-white/20 p-8 text-center md:mt-28 md:p-12">
+          <p className="font-serif text-2xl italic text-white/80 md:text-3xl">
             More projects are on the way
           </p>
-          <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-white/65">
+          <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-white/55">
             I add each project here once it is finished and published. Follow
             my GitHub to see new work first.
           </p>
@@ -193,9 +284,9 @@ export default function Projects() {
             href={githubProfile}
             target="_blank"
             rel="noopener noreferrer"
-            className="btn btn-soft mt-6"
+            className="tap mt-6 inline-flex items-center gap-1.5 rounded-full border border-white/25 px-5 py-2.5 text-sm text-white/90 transition hover:bg-lime hover:text-black"
           >
-            Follow on GitHub <ArrowUpRight size={16} />
+            Follow on GitHub <ArrowUpRight size={14} />
           </a>
         </div>
       </div>

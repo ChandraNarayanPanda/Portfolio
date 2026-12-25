@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* ---------- fonts (served from this site) ---------- */
+/* ---------- fonts (same families as before, served from this site) ---------- */
 @font-face {
   font-family: "Archivo";
   font-style: normal;
@@ -22,6 +22,20 @@
   font-display: swap;
   src: url("./assets/fonts/inter-latin.woff2") format("woff2");
 }
+@font-face {
+  font-family: "Instrument Serif";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./assets/fonts/instrument-serif-latin.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Instrument Serif";
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./assets/fonts/instrument-serif-italic-latin.woff2") format("woff2");
+}
 
 @theme {
   /* palette: #0F1F17 #1E3A2E #3E5A3F #6B7F67 #C7CBB8 #3D4337 */
@@ -31,22 +45,15 @@
   --color-sage: #6b7f67;
   --color-cream: #c7cbb8;
   --color-olive: #3d4337;
-
-  /* neumorphism: every surface is the page colour, shaped by two shadows */
-  --color-surface: #13261c;
-  --neu-dark: #08120c;
-  --neu-light: #1f3a2b;
-
-  /* the site's existing colour names point at the palette */
+  /* the site's existing colour names now point at the palette */
   --color-lime: #c7cbb8;
   --color-black: #0f1f17;
+  /* main text: a lighter step of the cream so long text stays easy to read */
   --color-white: #eef0e7;
-
   --font-display: "Archivo", "Arial Black", sans-serif;
+  --font-serif: "Instrument Serif", Georgia, serif;
   --font-body: "Inter", system-ui, sans-serif;
   --font-hand: "Caveat", "Segoe Script", cursive;
-
-  --ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* phones held sideways and other very short windows */
@@ -55,18 +62,16 @@
 /* full-bleed side padding that also clears notches */
 @utility px-edge {
   padding-inline: max(
-    1.25rem,
     3vw,
     env(safe-area-inset-left, 0px),
     env(safe-area-inset-right, 0px)
   );
 }
 
-/* section side padding: at least 20px on phones, 3vw on larger screens;
-   beyond a 2560px screen the content stops growing and stays centred */
+/* section side padding: 3vw as designed; beyond a 2560px screen the
+   content stops growing and stays centred */
 @utility px-gutter {
   padding-inline: max(
-    1.25rem,
     3vw,
     (100% - 2406px) / 2,
     env(safe-area-inset-left, 0px),
@@ -90,129 +95,11 @@
   }
 }
 
-/* ---------- neumorphic surfaces ---------- */
-/* raised: cards and panels */
-@utility neu {
-  background-color: var(--color-surface);
-  box-shadow:
-    10px 10px 24px var(--neu-dark),
-    -8px -8px 22px var(--neu-light);
-}
-
-/* raised, small: chips, icon buttons */
-@utility neu-sm {
-  background-color: var(--color-surface);
-  box-shadow:
-    5px 5px 12px var(--neu-dark),
-    -4px -4px 10px var(--neu-light);
-}
-
-/* pressed in: fields, wells, the active menu item */
-@utility neu-in {
-  background-color: var(--color-surface);
-  box-shadow:
-    inset 5px 5px 12px var(--neu-dark),
-    inset -4px -4px 10px var(--neu-light);
-}
-
-/* ---------- buttons ---------- */
-@utility btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  min-height: 2.75rem;
-  padding-inline: 1.25rem;
-  border-radius: 9999px;
-  font-size: 0.875rem;
-  font-weight: 500;
-  text-align: center;
-  max-width: 100%;
-  transition-property: box-shadow, transform, background-color, color;
-  transition-duration: 200ms;
-  transition-timing-function: var(--ease-soft);
-}
-
-/* the one cream button per group */
-@utility btn-primary {
-  background-color: var(--color-lime);
-  color: var(--color-black);
-  box-shadow:
-    5px 5px 12px var(--neu-dark),
-    -4px -4px 10px var(--neu-light);
-  &:hover {
-    background-color: var(--color-white);
-  }
-  &:active {
-    transform: translateY(1px);
-    box-shadow:
-      2px 2px 5px var(--neu-dark),
-      -2px -2px 5px var(--neu-light);
-  }
-}
-
-/* raised in the page colour; presses in when tapped */
-@utility btn-soft {
-  background-color: var(--color-surface);
-  color: var(--color-white);
-  box-shadow:
-    5px 5px 12px var(--neu-dark),
-    -4px -4px 10px var(--neu-light);
-  &:hover {
-    color: var(--color-lime);
-  }
-  &:active {
-    box-shadow:
-      inset 4px 4px 10px var(--neu-dark),
-      inset -3px -3px 8px var(--neu-light);
-  }
-}
-
-/* round icon button */
-@utility btn-icon {
-  display: grid;
-  place-items: center;
-  width: 3rem;
-  height: 3rem;
-  border-radius: 9999px;
-  background-color: var(--color-surface);
-  color: rgb(238 240 231 / 0.8);
-  box-shadow:
-    5px 5px 12px var(--neu-dark),
-    -4px -4px 10px var(--neu-light);
-  transition-property: box-shadow, color;
-  transition-duration: 200ms;
-  transition-timing-function: var(--ease-soft);
-  &:hover {
-    color: var(--color-lime);
-  }
-  &:active {
-    box-shadow:
-      inset 4px 4px 10px var(--neu-dark),
-      inset -3px -3px 8px var(--neu-light);
-  }
-}
-
-/* small pressed-in tag for technologies and skills */
-@utility chip {
-  display: inline-flex;
-  align-items: center;
-  border-radius: 0.5rem;
-  padding: 0.25rem 0.625rem;
-  font-size: 0.75rem;
-  line-height: 1rem;
-  color: rgb(238 240 231 / 0.8);
-  background-color: var(--color-surface);
-  box-shadow:
-    inset 3px 3px 6px var(--neu-dark),
-    inset -2px -2px 5px var(--neu-light);
-}
-
 html {
-  background: var(--color-surface);
+  background: #0f1f17;
   color-scheme: dark;
   scroll-behavior: smooth;
-  /* Safari treats a heading's slide-in as a layout change and moves the
+  /* Safari treats the headings' slide-in as a layout change and moves the
      page 40px off the section a link points to. Images reserve their space,
      so nothing here needs scroll anchoring. */
   overflow-anchor: none;
@@ -222,6 +109,12 @@ html {
 }
 
 /* matches the height of the fixed header at each size */
+@media (min-width: 48rem) {
+  html {
+    scroll-padding-top: calc(5.5rem + env(safe-area-inset-top, 0px));
+  }
+}
+
 @media (min-width: 64rem) {
   html {
     scroll-padding-top: calc(4.5rem + env(safe-area-inset-top, 0px));
@@ -230,33 +123,39 @@ html {
 
 body {
   margin: 0;
-  background: var(--color-surface);
-  color: var(--color-white);
+  background: #0f1f17;
+  color: #eef0e7;
   font-family: var(--font-body);
   -webkit-font-smoothing: antialiased;
   /* only matters when a visitor enlarges the text a lot */
   overflow-wrap: break-word;
 }
 
+.silver-text {
+  background: linear-gradient(180deg, #eef0e7 15%, #c7cbb8 55%, #6b7f67 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+
+  /* extra room so the tops of big letters are not cut off */
+  padding-top: 0.12em;
+  padding-bottom: 0.12em;
+  margin-top: -0.12em;
+  margin-bottom: -0.12em;
+}
+
+.spotlight {
+  background: radial-gradient(
+    circle at 50% 45%,
+    rgba(107, 127, 103, 0.22) 0,
+    rgba(62, 90, 63, 0.1) 28%,
+    transparent 55%
+  );
+}
+
 :focus-visible {
   outline: 2px solid var(--color-lime);
   outline-offset: 3px;
-}
-
-/* ---------- first paint: one short entrance, no loading screen ---------- */
-@keyframes rise {
-  from {
-    opacity: 0;
-    transform: translateY(12px);
-  }
-}
-
-.rise {
-  animation: rise 600ms var(--ease-soft) both;
-}
-
-.rise-late {
-  animation: rise 600ms var(--ease-soft) 120ms both;
 }
 
 /* ---------- hero photo ---------- */
@@ -268,7 +167,7 @@ body {
 
 .hero-photo {
   bottom: 13cqh;
-  width: min(88vw, 640px, 70cqh - 18vw - 7rem);
+  width: min(88vw, 640px, 70cqh - 15vw - 4.25rem);
 }
 
 @media (min-width: 48rem) {
@@ -286,14 +185,150 @@ body {
   }
 }
 
+/* ---------- skills marquee ---------- */
+.marquee-track {
+  display: flex;
+  flex-shrink: 0;
+  width: max-content;
+  white-space: nowrap;
+  animation: marquee 50s linear infinite;
+}
+
+.marquee-reverse {
+  animation-direction: reverse;
+}
+
+@keyframes marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-33.3333%);
+  }
+}
+
+/* ---------- glowing background (Let's talk) ---------- */
+.glow-blob {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(90px);
+  opacity: 0.25;
+}
+
+.glow-a {
+  width: 40vw;
+  height: 40vw;
+  min-width: 260px;
+  min-height: 260px;
+  background: #3e5a3f;
+  top: -10%;
+  left: -10%;
+  animation: float-a 14s ease-in-out infinite alternate;
+}
+
+.glow-b {
+  width: 35vw;
+  height: 35vw;
+  min-width: 240px;
+  min-height: 240px;
+  background: #6b7f67;
+  bottom: -10%;
+  right: -5%;
+  animation: float-b 18s ease-in-out infinite alternate;
+}
+
+@keyframes float-a {
+  to {
+    transform: translate(30vw, 15vh) scale(1.2);
+  }
+}
+
+@keyframes float-b {
+  to {
+    transform: translate(-25vw, -10vh) scale(1.15);
+  }
+}
+
+/* ---------- scan line ---------- */
+.scanline {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--color-lime);
+  box-shadow: 0 0 18px 4px rgba(199, 203, 184, 0.6);
+  pointer-events: none;
+  opacity: 0;
+}
+
+.scan-up {
+  animation: scanUp 0.7s cubic-bezier(0.76, 0, 0.24, 1) forwards;
+}
+
+.scan-down {
+  animation: scanDown 0.7s cubic-bezier(0.76, 0, 0.24, 1) forwards;
+}
+
+@keyframes scanUp {
+  0% {
+    top: 100%;
+    opacity: 1;
+  }
+  90% {
+    opacity: 1;
+  }
+  100% {
+    top: 0;
+    opacity: 0;
+  }
+}
+
+@keyframes scanDown {
+  0% {
+    top: 0;
+    opacity: 1;
+  }
+  90% {
+    opacity: 1;
+  }
+  100% {
+    top: 100%;
+    opacity: 0;
+  }
+}
+
 /* ---------- respect "reduce motion" ---------- */
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
   }
 
-  .rise,
-  .rise-late {
+  /* no movement, so show every skill once and let the row wrap */
+  .marquee-track {
     animation: none;
+    flex-shrink: 1;
+    flex-wrap: wrap;
+    justify-content: center;
+    row-gap: 1rem;
+    width: 100%;
+  }
+
+  .marquee-copy {
+    display: none;
+  }
+
+  .animate-pulse,
+  .animate-ping {
+    animation: none;
+  }
+
+  .glow-blob {
+    animation: none;
+  }
+
+  .scan-up,
+  .scan-down {
+    animation: none;
+    opacity: 0;
   }
 }

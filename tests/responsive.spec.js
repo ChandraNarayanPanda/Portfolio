@@ -131,8 +131,7 @@ test.describe("layout", () => {
     await scrollThrough(page);
     const broken = () =>
       page.evaluate(() =>
-        /* images hidden at this size (display: none) are not downloaded, which is fine */
-        [...document.images].filter((i) => i.getClientRects().length && (!i.complete || !i.naturalWidth)).map((i) => i.currentSrc || i.src)
+        [...document.images].filter((i) => !i.complete || !i.naturalWidth).map((i) => i.currentSrc || i.src)
       );
     await expect.poll(broken).toEqual([]);
     for (const id of SECTIONS) {
@@ -420,5 +419,14 @@ test.describe("touch, accessibility and fallbacks", () => {
     await board.scrollIntoViewIfNeeded();
     await page.getByRole("button", { name: "Resume", exact: true }).click();
     await expect(page.getByRole("button", { name: "Pause game" })).toBeVisible();
+  });
+
+  test("the 3D code is only downloaded near the contact section", async ({ page }) => {
+    const chunks = [];
+    page.on("request", (r) => r.url().includes("Scene3D") && chunks.push(r.url()));
+    await open(page);
+    expect(chunks).toHaveLength(0);
+    await page.locator("#contact form").scrollIntoViewIfNeeded();
+    await expect.poll(() => chunks.length).toBeGreaterThan(0);
   });
 });
