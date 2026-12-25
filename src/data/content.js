@@ -57,6 +57,18 @@ export const projects = [
     github: "https://github.com/ChandraNarayanPanda/breast-cancer-classifier",
     live: "https://breast-cancer-classifier-theta.vercel.app/",
   },
+  {
+    title: "Eye-Animation",
+    accent: "webgl",
+    description:
+      "A cinematic web animation where thousands of tiny \"I LOVE YOU\" texts fly in from every side, swirl into a vortex, then assemble into a real-colour video of eyes, ending in a giant glowing \"I LOVE YOU\", all synced to music.",
+    tech: ["WebGL", "JavaScript", "HTML5 Canvas", "Node.js", "FFmpeg", "Vercel"],
+    image: "/images/eye-animation.webp",
+    realShot: true,
+    alt: "Final frame of Eye-Animation: the words I LOVE YOU built from thousands of tiny pink I LOVE YOU texts on black",
+    github: "https://github.com/ChandraNarayanPanda/Eye-Animation",
+    live: "https://eye-animation-six.vercel.app",
+  },
 ];
 
 export const contact = {
