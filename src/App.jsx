@@ -87,8 +87,8 @@ export default function App() {
         <Contact />
       </main>
       <Footer />
-      {/* leaves drifting over the rest of the page (the hero has its own, the game stays clear) */}
-      <WindLeaves page active={!loading} hideOver={["#home", "#play [role=group]"]} />
+      {/* leaves drifting over the rest of the page (the hero has its own; the About portal and the game stay clear) */}
+      <WindLeaves page active={!loading} hideOver={["#home", "#about-portal", "#play [role=group]"]} />
     </MotionConfig>
   );
 }

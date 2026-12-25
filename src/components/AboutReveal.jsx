@@ -174,6 +174,136 @@ function Sky({ className = "", style }) {
   return <motion.canvas ref={ref} aria-hidden className={`absolute inset-0 h-full w-full ${className}`} style={style} />;
 }
 
+/* ---------- the portal: stars rushing past, a glowing ring opening ---------- */
+
+/* how open the portal is, as a circle() radius in percent (71% covers the corners) */
+const PORTAL = { at: [0, 0.2], r: [1.5, 75] };
+
+/* how fast the stars rush, 0..1, for a scroll position */
+function warpAt(p) {
+  if (p <= 0) return 0.08;
+  if (p < 0.05) return 0.08 + (p / 0.05) * 0.92;
+  if (p < 0.15) return 1;
+  if (p < 0.24) return 1 - (p - 0.15) / 0.09;
+  return 0;
+}
+
+function Warp({ progress }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const canvas = ref.current;
+    const ctx = canvas.getContext("2d");
+    const rand = seeded(11);
+    const N = window.matchMedia("(min-width: 48rem)").matches ? 340 : 190;
+    const stars = Array.from({ length: N }, () => ({ x: rand() * 2 - 1, y: rand() * 2 - 1, z: 0.05 + rand() * 0.95, c: rand() }));
+    let W = 1;
+    let H = 1;
+    let raf = 0;
+    let shown = false;
+    let sizeRaf = 0;
+
+    const size = () => {
+      const r = canvas.getBoundingClientRect();
+      W = Math.max(1, r.width);
+      H = Math.max(1, r.height);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+    size();
+
+    const frame = (now) => {
+      raf = requestAnimationFrame(frame);
+      const p = progress.get();
+      if (p > 0.3) return; /* the sky covers everything by now */
+      const warp = warpAt(p);
+      const speed = 0.002 + warp * 0.028;
+      const cx = W / 2;
+      const cy = H / 2;
+      const f = Math.max(W, H) * 0.42;
+
+      ctx.fillStyle = "#050b07";
+      ctx.fillRect(0, 0, W, H);
+      ctx.lineCap = "round";
+      for (const s of stars) {
+        const pz = s.z;
+        s.z -= speed;
+        if (s.z <= 0.03) {
+          s.x = rand() * 2 - 1;
+          s.y = rand() * 2 - 1;
+          s.z = 1;
+          continue;
+        }
+        const x = cx + (s.x / s.z) * f;
+        const y = cy + (s.y / s.z) * f;
+        if (x < -40 || x > W + 40 || y < -40 || y > H + 40) {
+          s.z = 0;
+          continue;
+        }
+        const px = cx + (s.x / pz) * f;
+        const py = cy + (s.y / pz) * f;
+        const near = 1 - s.z;
+        ctx.strokeStyle = s.c > 0.7 ? `rgba(199,203,184,${near})` : `rgba(238,240,231,${near * 0.9})`;
+        ctx.lineWidth = 0.6 + near * 2.2;
+        ctx.beginPath();
+        ctx.moveTo(px, py);
+        ctx.lineTo(x + 0.01, y);
+        ctx.stroke();
+      }
+
+      /* the ring at the portal's edge, breathing gently while it waits */
+      const t = Math.min(1, Math.max(0, (p - PORTAL.at[0]) / (PORTAL.at[1] - PORTAL.at[0])));
+      const rPct = PORTAL.r[0] + (PORTAL.r[1] - PORTAL.r[0]) * (t * t * (3 - 2 * t));
+      const R = (rPct / 100) * (Math.hypot(W, H) / Math.SQRT2) + (p <= 0 ? Math.sin(now / 500) * 3 : 0);
+      ctx.save();
+      ctx.shadowColor = "rgba(199,203,184,0.9)";
+      ctx.shadowBlur = 36;
+      ctx.strokeStyle = `rgba(238,240,231,${0.9 - t * 0.5})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(cx, cy, Math.max(4, R), 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = `rgba(107,127,103,${0.7 - t * 0.4})`;
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.arc(cx, cy, Math.max(4, R) + 9, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    };
+
+    const start = () => {
+      if (!raf && shown && !document.hidden) raf = requestAnimationFrame(frame);
+    };
+    const stop = () => {
+      cancelAnimationFrame(raf);
+      raf = 0;
+    };
+    const io = new IntersectionObserver(([e]) => {
+      shown = e.isIntersecting;
+      if (shown) start();
+      else stop();
+    });
+    io.observe(canvas);
+    const onVis = () => (document.hidden ? stop() : start());
+    document.addEventListener("visibilitychange", onVis);
+    /* resize on the next frame, so the observer never loops */
+    const ro = new ResizeObserver(() => {
+      cancelAnimationFrame(sizeRaf);
+      sizeRaf = requestAnimationFrame(size);
+    });
+    ro.observe(canvas);
+    return () => {
+      stop();
+      io.disconnect();
+      ro.disconnect();
+      cancelAnimationFrame(sizeRaf);
+      document.removeEventListener("visibilitychange", onVis);
+    };
+  }, [progress]);
+  return <canvas ref={ref} aria-hidden className="absolute inset-0 h-full w-full" />;
+}
+
 /* ---------- the spotlit room inside the card ---------- */
 
 function Spotlight({ headline, body }) {
@@ -332,23 +462,35 @@ export default function AboutReveal() {
   const { scrollYProgress: p } = useScroll({ target: wrapRef, offset: ["start start", "end end"] });
   const wide = useWide();
 
-  /* card window: small square -> wide frame -> full screen */
-  const insetY = useTransform(p, [0, 0.12, 0.45, 0.7], wide ? [32, 32, 18, 0] : [33, 33, 20, 0]);
-  const insetX = useTransform(p, [0, 0.12, 0.45, 0.7], wide ? [36, 36, 12, 0] : [20, 20, 6, 0]);
-  const radius = useTransform(p, [0.45, 0.7], [28, 0]);
+  /* 1. the portal opens and the painted world rushes in through it */
+  const portalR = useTransform(p, PORTAL.at, PORTAL.r, { ease: (t) => t * t * (3 - 2 * t) });
+  const portal = useMotionTemplate`circle(${portalR}% at 50% 50%)`;
+  const skyScale = useTransform(p, [0, 0.22, 0.75], [1.7, 1, 1.15]);
+  const skyRotate = useTransform(p, [0, 0.22], [-8, 0]);
+  const skyOpacity = useTransform(p, [0.58, 0.78], [1, 0]);
+
+  /* 2. the card: small square -> wide frame -> full screen */
+  const cardOpacity = useTransform(p, [0.16, 0.24], [0, 1]);
+  const insetY = useTransform(p, [0, 0.24, 0.5, 0.72], wide ? [32, 32, 18, 0] : [33, 33, 20, 0]);
+  const insetX = useTransform(p, [0, 0.24, 0.5, 0.72], wide ? [36, 36, 12, 0] : [20, 20, 6, 0]);
+  const radius = useTransform(p, [0.5, 0.72], [28, 0]);
   const clip = useMotionTemplate`inset(${insetY}% ${insetX}% ${insetY}% ${insetX}% round ${radius}px)`;
+  const sceneOpacity = useTransform(p, [0.24, 0.4], [0, 1]);
 
-  const sceneOpacity = useTransform(p, [0.1, 0.3], [0, 1]);
-  const skyOpacity = useTransform(p, [0.55, 0.75], [1, 0]);
-  const skyScale = useTransform(p, [0, 0.75], [1, 1.18]);
+  /* the words arrive out of the portal, then ABOUT goes left and ME goes right */
+  const wordsIn = useTransform(p, [0.08, 0.2], [0, 1]);
+  const wordsScale = useTransform(p, [0.08, 0.22], [0.35, 1]);
+  const wordsY = useTransform(p, [0.08, 0.22], [40, 0]);
+  const aboutX = useTransform(p, [0.26, 0.56], ["0vw", "-62vw"]);
+  const meX = useTransform(p, [0.26, 0.56], ["0vw", "62vw"]);
+  const wordsOut = useTransform(p, [0.54, 0.64], [1, 0]);
+  const wordsOpacity = useTransform(() => Math.min(wordsIn.get(), wordsOut.get()));
 
-  /* ABOUT goes left, ME goes right */
-  const aboutX = useTransform(p, [0.12, 0.5], ["0vw", "-62vw"]);
-  const meX = useTransform(p, [0.12, 0.5], ["0vw", "62vw"]);
-  const wordsOpacity = useTransform(p, [0.5, 0.62], [1, 0]);
-
-  const textY = useTransform(p, [0.7, 0.86], [24, 0]);
-  const textOpacity = useTransform(p, [0.7, 0.86], [0, 1]);
+  /* 3. the text, top line first, then the intro and buttons */
+  const headY = useTransform(p, [0.72, 0.84], [24, 0]);
+  const headOpacity = useTransform(p, [0.72, 0.84], [0, 1]);
+  const bodyY = useTransform(p, [0.78, 0.9], [32, 0]);
+  const bodyOpacity = useTransform(p, [0.78, 0.9], [0, 1]);
 
   const words = (
     <h2 className="sr-only" id="about-title">
@@ -372,18 +514,27 @@ export default function AboutReveal() {
   }
 
   return (
-    <div ref={wrapRef} className="relative ml-[calc(50%-50vw)] h-[260svh] w-screen md:h-[320svh]">
+    <div ref={wrapRef} className="relative ml-[calc(50%-50vw)] h-[300svh] w-screen md:h-[360svh]">
       <style>{DUST_CSS}</style>
-      <div className="sticky top-0 h-svh min-h-[520px] overflow-hidden bg-[#0c1a12]">
+      <div id="about-portal" className="sticky top-0 h-svh min-h-[340px] overflow-hidden bg-[#050b07]">
         {words}
-        <Sky style={{ opacity: skyOpacity, scale: skyScale }} />
+        {/* deep space, stars rushing past, and the ring of the portal */}
+        <Warp progress={p} />
+
+        {/* the painted world, seen through the opening portal */}
+        <motion.div className="absolute inset-0" style={{ clipPath: portal, WebkitClipPath: portal }}>
+          <Sky style={{ opacity: skyOpacity, scale: skyScale, rotate: skyRotate }} />
+        </motion.div>
 
         {/* the card: a full-screen room seen through a window that keeps growing */}
-        <motion.div className="absolute inset-0 bg-[#0b140f]" style={{ clipPath: clip, WebkitClipPath: clip }}>
+        <motion.div
+          className="absolute inset-0 bg-[#0b140f]"
+          style={{ clipPath: clip, WebkitClipPath: clip, opacity: cardOpacity }}
+        >
           <motion.div className="absolute inset-0" style={{ opacity: sceneOpacity }}>
             <Spotlight
-              headline={<Headline style={{ opacity: textOpacity, y: textY }} />}
-              body={<Body style={{ opacity: textOpacity, y: textY }} />}
+              headline={<Headline style={{ opacity: headOpacity, y: headY }} />}
+              body={<Body style={{ opacity: bodyOpacity, y: bodyY }} />}
             />
           </motion.div>
         </motion.div>
@@ -391,8 +542,8 @@ export default function AboutReveal() {
         {/* the two words, over everything, sliding apart */}
         <motion.div
           aria-hidden
-          style={{ opacity: wordsOpacity }}
-          className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center font-display text-[15vw] font-black uppercase leading-[0.92] md:text-[min(8vw,9rem)]"
+          style={{ opacity: wordsOpacity, scale: wordsScale, y: wordsY }}
+          className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center font-display text-[15vw] font-black uppercase leading-[0.92] md:text-[min(8vw,9rem)] [@media(max-height:500px)]:text-[11vh]"
         >
           <motion.span style={{ x: aboutX, ...WORD }} className="block">
             About
