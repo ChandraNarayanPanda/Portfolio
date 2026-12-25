@@ -32,7 +32,7 @@ function drawLeaf(ctx, l) {
   ctx.rotate(l.angle);
   /* tumbling: squash one side as the leaf turns over */
   ctx.scale(1, Math.max(0.15, Math.abs(Math.cos(l.flip))));
-  ctx.globalAlpha = 0.45 + 0.5 * l.depth;
+  ctx.globalAlpha = (0.45 + 0.5 * l.depth) * (l.page ? 0.7 : 1);
   ctx.fillStyle = l.color;
   ctx.beginPath();
   ctx.moveTo(-s, 0);
@@ -49,10 +49,12 @@ function drawLeaf(ctx, l) {
   ctx.restore();
 }
 
-/* Leaves carried across the hero by the wind. Moving the mouse or a finger
-   over the hero sends a gust that pushes the leaves near it. Runs only while
-   the hero is on screen, and not at all when the visitor prefers less motion. */
-export default function WindLeaves({ active = true }) {
+/* Leaves carried by the wind. Moving the mouse or a finger sends a gust that
+   pushes the leaves near it. Inside the hero they fill the hero; with "page"
+   they drift over the whole window and fade out while any element matched by
+   "hideOver" is on screen (the hero has its own leaves, the game needs a clear
+   board). Never runs when the visitor prefers less motion. */
+export default function WindLeaves({ active = true, page = false, hideOver = [] }) {
   const ref = useRef(null);
   const reduce = useReducedMotion();
 
@@ -60,7 +62,8 @@ export default function WindLeaves({ active = true }) {
     if (reduce || !active) return;
     const canvas = ref.current;
     const ctx = canvas.getContext("2d");
-    const host = canvas.closest("section") || canvas.parentElement;
+    const host = page ? window : canvas.closest("section") || canvas.parentElement;
+    const hideKey = hideOver.join(",");
     let W = 0;
     let H = 0;
     const leaves = [];
@@ -78,7 +81,8 @@ export default function WindLeaves({ active = true }) {
       canvas.width = Math.round(W * dpr);
       canvas.height = Math.round(H * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const count = Math.round(Math.min(44, Math.max(20, (W * H) / 28000)));
+      const per = page ? 52000 : 28000;
+      const count = Math.round(Math.min(page ? 26 : 44, Math.max(page ? 12 : 20, (W * H) / per)));
       while (leaves.length < count) leaves.push(makeLeaf(W, H, true));
       leaves.length = count;
     };
@@ -136,6 +140,7 @@ export default function WindLeaves({ active = true }) {
         l.spin *= 0.995;
 
         if (l.x > W + 40 || l.y > H + 40 || l.y < -H * 0.6) Object.assign(l, makeLeaf(W, H, false));
+        l.page = page;
         drawLeaf(ctx, l);
       }
       raf = visible ? requestAnimationFrame(frame) : 0;
@@ -155,12 +160,29 @@ export default function WindLeaves({ active = true }) {
     resize();
     const ro = new ResizeObserver(resize);
     ro.observe(canvas);
-    const io = new IntersectionObserver(([e]) => {
-      visible = e.isIntersecting;
-      if (visible) play();
-      else stop();
-    });
-    io.observe(canvas);
+    let io;
+    if (page) {
+      /* fade away while the hero or the game is on screen */
+      const covering = new Set();
+      io = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((e) => (e.isIntersecting ? covering.add(e.target) : covering.delete(e.target)));
+          visible = covering.size === 0;
+          canvas.style.opacity = visible ? "1" : "0";
+          if (visible) play();
+          else setTimeout(() => !visible && stop(), 700);
+        },
+        { threshold: 0.15 }
+      );
+      document.querySelectorAll(hideKey).forEach((el) => io.observe(el));
+    } else {
+      io = new IntersectionObserver(([e]) => {
+        visible = e.isIntersecting;
+        if (visible) play();
+        else stop();
+      });
+      io.observe(canvas);
+    }
     const onVis = () => (document.hidden ? stop() : play());
     document.addEventListener("visibilitychange", onVis);
     host.addEventListener("pointermove", onMove, { passive: true });
@@ -173,8 +195,20 @@ export default function WindLeaves({ active = true }) {
       document.removeEventListener("visibilitychange", onVis);
       host.removeEventListener("pointermove", onMove);
     };
-  }, [reduce, active]);
+    // hideKey is the joined selector list, so a new array each render does not restart this
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reduce, active, page, hideOver.join(",")]);
 
   if (reduce) return null;
-  return <canvas ref={ref} aria-hidden className="pointer-events-none absolute inset-0 h-full w-full" />;
+  return (
+    <canvas
+      ref={ref}
+      aria-hidden
+      className={
+        page
+          ? "pointer-events-none fixed inset-0 z-[5] h-full w-full opacity-0 transition-opacity duration-700"
+          : "pointer-events-none absolute inset-0 h-full w-full"
+      }
+    />
+  );
 }

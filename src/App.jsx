@@ -15,6 +15,7 @@ import Play from "./components/Play";
 import Contact from "./components/Contact";
 import Footer from "./components/Footer";
 import useScrollLock from "./useScrollLock";
+import WindLeaves from "./components/WindLeaves";
 
 export default function App() {
   const [loading, setLoading] = useState(
@@ -86,6 +87,8 @@ export default function App() {
         <Contact />
       </main>
       <Footer />
+      {/* leaves drifting over the rest of the page (the hero has its own, the game stays clear) */}
+      <WindLeaves page active={!loading} hideOver={["#home", "#play [role=group]"]} />
     </MotionConfig>
   );
 }

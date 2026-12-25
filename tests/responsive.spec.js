@@ -403,7 +403,7 @@ test.describe("touch, accessibility and fallbacks", () => {
 
   test("the game starts from the keyboard, pauses off screen and resumes", async ({ page }) => {
     await open(page);
-    const board = page.getByRole("group", { name: "Stack Catcher game board" });
+    const board = page.getByRole("group", { name: "Stack Slicer game board" });
     await board.scrollIntoViewIfNeeded();
     await board.focus();
     await page.keyboard.press("Enter");

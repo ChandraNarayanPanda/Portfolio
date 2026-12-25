@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { ArrowUp, ArrowUpRight, Download, Mail } from "lucide-react";
 import { contact, navLinks } from "../data/content";
+import FooterName from "./FooterName";
 
 const ease = [0.22, 1, 0.36, 1];
 
@@ -154,33 +155,8 @@ export default function Footer() {
         </div>
       </div>
 
-      {/* giant name, scales to the screen width */}
-      <svg
-        viewBox="0 0 1000 125"
-        className="mt-14 block h-auto w-full md:mt-20"
-        role="img"
-        aria-label="Chandra Narayan Panda"
-      >
-        <defs>
-          <linearGradient id="foot-face" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#eef0e7" />
-            <stop offset="0.6" stopColor="#c7cbb8" />
-            <stop offset="1" stopColor="#6b7f67" />
-          </linearGradient>
-        </defs>
-        <text
-          x="20"
-          y="105"
-          fontSize="100"
-          fontWeight="900"
-          textLength="960"
-          lengthAdjust="spacingAndGlyphs"
-          fill="url(#foot-face)"
-          style={{ fontFamily: "'Archivo', 'Arial Black', sans-serif" }}
-        >
-          CHANDRA PANDA
-        </text>
-      </svg>
+      {/* full name: rises in letter by letter */}
+      <FooterName />
 
       {/* bottom bar */}
       <div className="mt-6 flex flex-col gap-4 border-t border-white/10 pb-[max(2rem,env(safe-area-inset-bottom,0px))] pt-8 text-xs text-white/50 md:flex-row md:items-center md:justify-between">

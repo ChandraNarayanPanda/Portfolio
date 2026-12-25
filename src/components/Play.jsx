@@ -1,16 +1,15 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useReducedMotion } from "framer-motion";
-import { Check, Heart, Magnet, Pause, Play as PlayIcon, RotateCcw, Shield } from "lucide-react";
+import { Heart, Pause, Play as PlayIcon, RotateCcw } from "lucide-react";
 import { skillRows } from "../data/content";
 
 const SKILLS = [...new Set(skillRows.flat())];
-const BEST_KEY = "stack-catcher-best";
+const BEST_KEY = "stack-slicer-best";
 const LIVES = 3;
-const MISSION_SIZE = 3;
-const MAGNET_TIME = 1.2;
-const MAGNET_RECHARGE = 8;
+const ERROR_MS = 1000;
 
-/* the site palette; the soft coral is only for bugs, so danger reads at a glance */
+/* the site palette; coral is only for viruses, so danger reads at a glance */
 const C = {
   pine: "#1e3a2e",
   moss: "#3e5a3f",
@@ -18,21 +17,40 @@ const C = {
   cream: "#c7cbb8",
   text: "#eef0e7",
   ink: "#0f1f17",
-  bug: "#d9826b",
+  virus: "#e0604f",
+  virusDark: "#8f3328",
 };
-const CHIP = [
-  [C.sage, C.text],
-  [C.moss, C.text],
-];
+
+/* fruit skins: the palette plus a few soft fruit tints that sit well on dark green */
+const SKINS = ["#c7cbb8", "#8fa28a", "#5f7a5c", "#ddb68b", "#b9c68c", "#a98aa4", "#d7c48f"];
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const rand = (a, b) => a + Math.random() * (b - a);
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
-function newMission() {
-  const pool = [...SKILLS];
-  const need = [];
-  while (need.length < MISSION_SIZE) need.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
-  return need;
+function rgb(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+function mix(hex, to, t) {
+  const a = rgb(hex);
+  const b = rgb(to);
+  return `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(",")})`;
+}
+function isLight(hex) {
+  const [r, g, b] = rgb(hex);
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.5;
+}
+
+/* distance from a circle centre to a line segment, to test a slice */
+function hits(ax, ay, bx, by, cx, cy, r) {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const len2 = dx * dx + dy * dy || 1;
+  const t = clamp(((cx - ax) * dx + (cy - ay) * dy) / len2, 0, 1);
+  const px = ax + t * dx - cx;
+  const py = ay + t * dy - cy;
+  return px * px + py * py <= r * r;
 }
 
 function readBest() {
@@ -51,25 +69,19 @@ function saveBest(v) {
   }
 }
 
-function pill(ctx, x, y, w, h, r) {
-  ctx.beginPath();
-  if (ctx.roundRect) ctx.roundRect(x, y, w, h, r);
-  else ctx.rect(x, y, w, h);
-}
-
 /* The game itself: plain canvas, no React inside the loop. React only hears
-   about score changes and the end of a round. */
-function createGame(canvas, { onHud, onOver, reduce }) {
+   about score changes, a sliced virus and the end of a round. */
+function createGame(canvas, { onHud, onVirus, onOver, reduce }) {
   const ctx = canvas.getContext("2d");
   let W = 0;
   let H = 0;
   let raf = 0;
   let last = 0;
-  const keys = { left: false, right: false };
+  const keys = { left: false, right: false, up: false, down: false, slice: false };
+  const cursor = { x: 0, y: 0, shown: false };
   let s;
 
-  const basePw = () => clamp(W * 0.17, 84, 170);
-  const paddleY = () => H - 34;
+  const radius = () => clamp(Math.min(W, H) * 0.075, 24, 42);
 
   const reset = () => {
     s = {
@@ -78,149 +90,163 @@ function createGame(canvas, { onHud, onOver, reduce }) {
       level: 1,
       score: 0,
       combo: 0,
+      best: 0,
       lives: LIVES,
-      shield: false,
-      shipped: 0,
-      mission: newMission(),
-      got: [],
-      magnetUntil: 0,
-      magnetAt: 0,
-      magnetShown: true,
-      spawnIn: 0.4,
-      items: [],
-      bits: [],
+      tossIn: 0.6,
+      objs: [],
+      halves: [],
+      drops: [],
+      splats: [],
       texts: [],
-      rings: [],
-      caught: {},
-      px: W / 2,
-      target: W / 2,
-      pw: basePw(),
-      wideUntil: 0,
+      trail: [],
+      stroke: { count: 0, at: -9 },
+      sliced: {},
       shakeUntil: 0,
-      flashUntil: 0,
+      last: null,
     };
+    cursor.x = W / 2;
+    cursor.y = H / 2;
   };
 
   const hud = () =>
-    onHud({
-      score: s.score,
-      combo: s.combo,
-      lives: s.lives,
-      level: s.level,
-      shield: s.shield,
-      shipped: s.shipped,
-      magnet: s.time >= s.magnetAt,
-      mission: s.mission.map((label) => ({ label, got: s.got.includes(label) })),
+    onHud({ score: s.score, combo: s.combo, lives: s.lives, level: s.level });
+
+  const float = (x, y, text, color, size = 16) =>
+    s.texts.push({ x, y, text, color, size, life: 1 });
+
+  const shortName = (label, r) => {
+    ctx.font = "700 13px Inter, system-ui, sans-serif";
+    let t = label.replace(/\.js$/i, "");
+    if (ctx.measureText(t).width <= r * 1.6) return { inside: t, full: t === label ? "" : label };
+    const words = t.split(/[\s-]+/).filter(Boolean);
+    t = words.length > 1 ? words.map((w) => w[0]).join("").toUpperCase() : t.slice(0, 4);
+    return { inside: t, full: label };
+  };
+
+  /* throw a few things up from below the board */
+  const toss = () => {
+    const r = radius();
+    const speedK = Math.min(1.6, 1 + 0.07 * (s.level - 1));
+    const g = H * 1.15 * speedK;
+    const count = 1 + Math.floor(Math.random() * Math.min(5, 1 + Math.ceil(s.level / 2)));
+    const virusChance = Math.min(0.32, 0.1 + 0.035 * (s.level - 1));
+    for (let i = 0; i < count; i++) {
+      const virus = Math.random() < virusChance;
+      /* viruses come up through the middle of the board */
+      const x = virus ? rand(W * 0.3, W * 0.7) : rand(W * 0.12, W * 0.88);
+      const peak = rand(H * 0.5, H * 0.85);
+      const vy = -Math.sqrt(2 * g * peak);
+      const up = -vy / g;
+      const tx = virus ? rand(W * 0.35, W * 0.65) : rand(W * 0.15, W * 0.85);
+      const o = {
+        kind: virus ? "virus" : "fruit",
+        x,
+        y: H + r,
+        vx: (tx - x) / (2 * up),
+        vy,
+        g,
+        r: virus ? r * 0.9 : r,
+        rot: rand(0, Math.PI * 2),
+        spin: rand(-2.5, 2.5),
+        delay: i * rand(0.08, 0.22),
+        pulse: rand(0, Math.PI * 2),
+      };
+      if (!virus) {
+        o.label = pick(SKILLS);
+        o.skin = pick(SKINS);
+        Object.assign(o, shortName(o.label, o.r));
+      }
+      s.objs.push(o);
+    }
+  };
+
+  const splitFruit = (o, angle) => {
+    const n = { x: -Math.sin(angle), y: Math.cos(angle) };
+    for (const side of [-1, 1]) {
+      s.halves.push({
+        x: o.x + n.x * side * 4,
+        y: o.y + n.y * side * 4,
+        vx: o.vx * 0.4 + n.x * side * rand(90, 150),
+        vy: Math.min(o.vy, 0) * 0.3 + n.y * side * rand(90, 150) - 80,
+        g: o.g,
+        r: o.r,
+        rot: angle,
+        spin: side * rand(2, 4.5),
+        side,
+        skin: o.skin,
+        life: 2.5,
+      });
+    }
+    if (!reduce) {
+      for (let i = 0; i < 16; i++) {
+        const a = rand(0, Math.PI * 2);
+        const v = rand(60, 260);
+        s.drops.push({ x: o.x, y: o.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 60, life: 1, color: o.skin, r: rand(1.5, 4) });
+      }
+    }
+    s.splats.push({
+      x: o.x,
+      y: o.y,
+      r: o.r * 1.1,
+      color: o.skin,
+      life: 1,
+      dots: Array.from({ length: 6 }, () => ({ a: rand(0, Math.PI * 2), d: rand(1, 1.8), r: rand(0.12, 0.3) })),
     });
-
-  const float = (x, y, text, color, size = 15) => s.texts.push({ x, y, text, color, size, life: 1 });
-
-  const burst = (x, y, color, n = 12) => {
-    if (reduce) return;
-    for (let i = 0; i < n; i++) {
-      const a = Math.random() * Math.PI * 2;
-      const v = 60 + Math.random() * 170;
-      s.bits.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 70, life: 1, color });
-    }
   };
 
-  const spawn = () => {
-    const r = Math.random();
-    const bugChance = Math.min(0.34, 0.18 + 0.025 * (s.level - 1));
-    let item;
-    if (s.lives < LIVES && r < 0.025) {
-      item = { kind: "heart", w: 28, h: 26 };
-    } else if (s.wideUntil <= s.time && r < 0.06) {
-      item = { kind: "coffee", w: 30, h: 30 };
-    } else if (!s.shield && r < 0.1) {
-      item = { kind: "shield", w: 28, h: 32 };
-    } else if (r < 0.1 + bugChance) {
-      item = { kind: "bug", w: 32, h: 30 };
-    } else {
-      /* about a third of the skills are ones the stack still needs */
-      const missing = s.mission.filter((m) => !s.got.includes(m));
-      const wanted = missing.length && Math.random() < 0.35;
-      const label = wanted ? pick(missing) : pick(SKILLS);
-      ctx.font = "600 13px Inter, system-ui, sans-serif";
-      const [bg, fg] = pick(CHIP);
-      item = { kind: "skill", label, bg, fg, w: ctx.measureText(label).width + 24, h: 28 };
-    }
-    item.x = clamp(Math.random() * W, item.w / 2 + 8, W - item.w / 2 - 8);
-    item.y = -item.h;
-    item.vy = H * (0.27 + Math.random() * 0.12);
-    item.sway = Math.random() * Math.PI * 2;
-    s.items.push(item);
-  };
-
-  const comboWord = (c) =>
-    c === 5 ? "Nice" : c === 10 ? "On fire" : c === 20 ? "Unstoppable" : c > 20 && c % 10 === 0 ? `${c} in a row` : "";
-
-  const collect = (it) => {
-    const y = paddleY() - 12;
-    if (it.kind === "skill") {
+  const sliceSegment = (ax, ay, bx, by) => {
+    const angle = Math.atan2(by - ay, bx - ax);
+    for (const o of s.objs) {
+      if (o.dead || o.delay > 0) continue;
+      if (!hits(ax, ay, bx, by, o.x, o.y, o.r)) continue;
+      if (o.kind === "virus") {
+        o.dead = true;
+        s.running = false;
+        s.virusAt = { x: o.x, y: o.y };
+        navigator.vibrate?.([80, 40, 120]);
+        onVirus({ score: s.score, level: s.level, sliced: s.sliced });
+        return;
+      }
+      o.dead = true;
+      splitFruit(o, angle);
       s.combo += 1;
-      const mult = Math.min(5, 1 + Math.floor(s.combo / 5));
-      let pts = 10 * mult;
-      const needed = s.mission.includes(it.label) && !s.got.includes(it.label);
-      if (needed) {
-        s.got.push(it.label);
-        pts += 30;
-      }
+      s.sliced[o.label] = (s.sliced[o.label] || 0) + 1;
+      if (s.time - s.stroke.at > 0.35) s.stroke.count = 0;
+      s.stroke.count += 1;
+      s.stroke.at = s.time;
+      const mult = Math.min(5, 1 + Math.floor(s.combo / 8));
+      const pts = 10 * mult;
       s.score += pts;
-      s.caught[it.label] = (s.caught[it.label] || 0) + 1;
-      float(it.x, y, needed ? `+${pts} for the stack` : mult > 1 ? `+${pts}  x${mult}` : `+${pts}`, C.text);
-      burst(it.x, y, needed ? C.cream : it.bg);
-      const word = comboWord(s.combo);
-      if (word) float(W / 2, H * 0.36, word, C.cream, 26);
-      if (s.got.length === MISSION_SIZE) {
-        const bonus = 100 * s.level;
+      float(o.x, o.y - o.r - 8, mult > 1 ? `+${pts} x${mult}` : `+${pts}`, C.text);
+      if (s.stroke.count >= 3) {
+        const bonus = 10 * s.stroke.count;
         s.score += bonus;
-        s.shipped += 1;
-        float(W / 2, H * 0.46, `Stack shipped  +${bonus}`, C.cream, 22);
-        burst(W / 2, H * 0.46, C.cream, 40);
-        s.mission = newMission();
-        s.got = [];
+        float(W / 2, H * 0.3, `${s.stroke.count} in one swipe  +${bonus}`, C.cream, 24);
       }
-    } else if (it.kind === "bug") {
-      if (s.shield) {
-        s.shield = false;
-        float(it.x, y, "Blocked", C.cream);
-        burst(it.x, y, C.sage);
-      } else {
-        s.lives -= 1;
-        s.combo = 0;
-        s.shakeUntil = s.time + 0.28;
-        s.flashUntil = s.time + 0.18;
-        float(it.x, y, "Bug!  -1 life", C.bug);
-        burst(it.x, y, C.bug);
-        navigator.vibrate?.(60);
-      }
-    } else if (it.kind === "coffee") {
-      s.wideUntil = s.time + 7;
-      float(it.x, y, "Coffee: wide paddle", C.cream);
-      burst(it.x, y, C.cream);
-    } else if (it.kind === "shield") {
-      s.shield = true;
-      float(it.x, y, "Shield: next bug blocked", C.cream);
-      burst(it.x, y, C.sage);
-    } else if (it.kind === "heart") {
-      s.lives = Math.min(LIVES, s.lives + 1);
-      float(it.x, y, "+1 life", C.cream);
-      burst(it.x, y, C.cream);
+      const word = s.combo === 10 ? "Sharp" : s.combo === 20 ? "On fire" : s.combo === 40 ? "Unstoppable" : "";
+      if (word) float(W / 2, H * 0.42, word, C.cream, 28);
+      hud();
     }
-    hud();
   };
 
-  /* pulls nearby good things onto the paddle for a moment, then recharges */
-  const magnet = () => {
-    if (!s.running || s.time < s.magnetAt) return false;
-    s.magnetUntil = s.time + MAGNET_TIME;
-    s.magnetAt = s.time + MAGNET_RECHARGE;
-    s.magnetShown = false;
-    if (!reduce) for (let i = 0; i < 3; i++) s.rings.push({ r: 10, delay: i * 0.15, life: 1 });
-    float(s.px, paddleY() - 40, "Magnet", C.cream);
-    hud();
-    return true;
+  /* pointer or keyboard blade: each new point slices along the segment from the last one */
+  const addPoint = (x, y, fresh) => {
+    if (!s.running) return;
+    const p = { x, y, t: s.time };
+    if (fresh || !s.last) {
+      s.last = p;
+      s.trail.push({ ...p, gap: true });
+      return;
+    }
+    const d = Math.hypot(x - s.last.x, y - s.last.y);
+    if (d < 4) return;
+    sliceSegment(s.last.x, s.last.y, x, y);
+    s.last = p;
+    s.trail.push(p);
+  };
+
+  const endStroke = () => {
+    if (s) s.last = null;
   };
 
   const update = (dt) => {
@@ -228,166 +254,195 @@ function createGame(canvas, { onHud, onOver, reduce }) {
     const level = 1 + Math.floor(s.time / 20);
     if (level !== s.level) {
       s.level = level;
-      float(W / 2, H * 0.4, `Level ${level}`, C.cream, 24);
+      float(W / 2, H * 0.36, `Level ${level}`, C.cream, 26);
       hud();
     }
-    if (!s.magnetShown && s.time >= s.magnetAt) {
-      s.magnetShown = true;
-      hud();
-    }
-    const speed = 1 + 0.14 * (s.level - 1);
 
-    s.spawnIn -= dt;
-    if (s.spawnIn <= 0) {
-      spawn();
-      s.spawnIn = Math.max(0.34, 0.95 - 0.07 * (s.level - 1)) * (0.75 + Math.random() * 0.5);
+    s.tossIn -= dt;
+    if (s.tossIn <= 0) {
+      toss();
+      s.tossIn = Math.max(0.75, 1.7 - 0.1 * (s.level - 1)) * rand(0.85, 1.15);
     }
 
-    const wantW = basePw() * (s.wideUntil > s.time ? 1.6 : 1);
-    s.pw += (wantW - s.pw) * Math.min(1, dt * 10);
-    if (keys.left) s.target -= W * 1.15 * dt;
-    if (keys.right) s.target += W * 1.15 * dt;
-    s.target = clamp(s.target, s.pw / 2, W - s.pw / 2);
-    s.px += (s.target - s.px) * Math.min(1, dt * 18);
+    /* keyboard blade */
+    if (keys.left || keys.right || keys.up || keys.down) {
+      const sp = Math.min(W, H) * 1.1 * dt;
+      const nx = clamp(cursor.x + (keys.right - keys.left) * sp, 0, W);
+      const ny = clamp(cursor.y + (keys.down - keys.up) * sp, 0, H);
+      if (keys.slice) {
+        if (!s.last) addPoint(cursor.x, cursor.y, true);
+        addPoint(nx, ny, false);
+      }
+      cursor.x = nx;
+      cursor.y = ny;
+      cursor.shown = true;
+    }
 
-    const py = paddleY();
-    const pulling = s.magnetUntil > s.time;
-    s.items = s.items.filter((it) => {
-      it.y += it.vy * speed * dt;
-      it.sway += dt * 2;
-      if (pulling && it.kind !== "bug" && it.y > H * 0.25) {
-        it.x += (s.px - it.x) * Math.min(1, dt * 7);
-        it.y += (py - it.y) * Math.min(1, dt * 3);
+    for (const o of s.objs) {
+      if (o.delay > 0) {
+        o.delay -= dt;
+        continue;
       }
-      const bottom = it.y + it.h / 2;
-      if (bottom >= py && it.y - it.h / 2 <= py + 14 && Math.abs(it.x - s.px) <= s.pw / 2 + it.w / 2) {
-        collect(it);
-        return false;
-      }
-      if (it.y - it.h / 2 > H) {
-        if (it.kind === "skill" && s.combo > 0) {
+      o.vy += o.g * dt;
+      o.x += o.vx * dt;
+      o.y += o.vy * dt;
+      o.rot += o.spin * dt;
+      o.pulse += dt * 6;
+      if (!o.dead && o.vy > 0 && o.y - o.r > H) {
+        o.dead = true;
+        if (o.kind === "fruit") {
+          s.lives -= 1;
           s.combo = 0;
+          s.shakeUntil = s.time + 0.25;
+          float(clamp(o.x, 40, W - 40), H - 28, "Missed", C.virus, 15);
           hud();
         }
-        return false;
       }
-      return true;
-    });
+    }
+    s.objs = s.objs.filter((o) => !o.dead);
 
-    s.bits = s.bits.filter((b) => {
-      b.life -= dt * 1.6;
-      b.vy += 420 * dt;
-      b.x += b.vx * dt;
-      b.y += b.vy * dt;
-      return b.life > 0;
+    s.halves = s.halves.filter((h) => {
+      h.vy += h.g * 0.9 * dt;
+      h.x += h.vx * dt;
+      h.y += h.vy * dt;
+      h.rot += h.spin * dt;
+      h.life -= dt;
+      return h.life > 0 && h.y - h.r < H + 20;
     });
+    s.drops = s.drops.filter((d) => {
+      d.vy += 520 * dt;
+      d.x += d.vx * dt;
+      d.y += d.vy * dt;
+      d.life -= dt * 1.4;
+      return d.life > 0;
+    });
+    s.splats = s.splats.filter((p) => (p.life -= dt * 0.45) > 0);
     s.texts = s.texts.filter((t) => {
-      t.life -= dt * 0.9;
-      t.y -= 36 * dt;
+      t.life -= dt * 0.85;
+      t.y -= 34 * dt;
       return t.life > 0;
     });
-    s.rings = s.rings.filter((r) => {
-      if (r.delay > 0) {
-        r.delay -= dt;
-        return true;
-      }
-      r.r += W * 0.5 * dt;
-      r.life -= dt * 1.4;
-      return r.life > 0;
-    });
+    s.trail = s.trail.filter((p) => s.time - p.t < 0.2);
 
     if (s.lives <= 0) {
       s.running = false;
-      onOver({ score: s.score, caught: s.caught, level: s.level, shipped: s.shipped });
+      onOver({ score: s.score, level: s.level, sliced: s.sliced, reason: "lives" });
     }
   };
 
-  const drawItem = (it) => {
-    const x = it.x + (reduce ? 0 : Math.sin(it.sway) * 3);
-    const y = it.y;
-    if (it.kind === "skill") {
-      const wanted = s.mission.includes(it.label) && !s.got.includes(it.label);
-      pill(ctx, x - it.w / 2, y - it.h / 2, it.w, it.h, it.h / 2);
-      ctx.fillStyle = wanted ? C.cream : it.bg;
-      ctx.fill();
-      if (wanted) {
-        pill(ctx, x - it.w / 2 - 4, y - it.h / 2 - 4, it.w + 8, it.h + 8, it.h / 2 + 4);
-        ctx.strokeStyle = "rgba(199,203,184,0.5)";
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
-      }
-      ctx.fillStyle = wanted ? C.ink : it.fg;
-      ctx.font = "600 13px Inter, system-ui, sans-serif";
+  const drawFruit = (o) => {
+    const { x, y, r } = o;
+    ctx.save();
+    ctx.translate(x, y);
+    /* body with a soft light from the top left */
+    const g = ctx.createRadialGradient(-r * 0.35, -r * 0.4, r * 0.1, 0, 0, r);
+    g.addColorStop(0, mix(o.skin, "#ffffff", 0.35));
+    g.addColorStop(0.7, o.skin);
+    g.addColorStop(1, mix(o.skin, "#0f1f17", 0.35));
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+    /* stem and leaf, turning with the fruit */
+    ctx.save();
+    ctx.rotate(o.rot * 0.35);
+    ctx.strokeStyle = "#5a4a32";
+    ctx.lineWidth = 2.5;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(0, -r * 0.85);
+    ctx.quadraticCurveTo(r * 0.08, -r * 1.1, r * 0.02, -r * 1.22);
+    ctx.stroke();
+    ctx.fillStyle = "#7fa06f";
+    ctx.beginPath();
+    ctx.ellipse(r * 0.28, -r * 1.08, r * 0.26, r * 0.11, -0.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    /* shine */
+    ctx.fillStyle = "rgba(255,255,255,0.28)";
+    ctx.beginPath();
+    ctx.ellipse(-r * 0.38, -r * 0.42, r * 0.22, r * 0.12, -0.6, 0, Math.PI * 2);
+    ctx.fill();
+    /* the skill on the skin */
+    ctx.fillStyle = isLight(o.skin) ? C.ink : C.text;
+    ctx.font = "700 13px Inter, system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(o.inside, 0, 2);
+    ctx.restore();
+    if (o.full) {
+      ctx.font = "600 11px Inter, system-ui, sans-serif";
       ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(it.label, x, y + 1);
-    } else if (it.kind === "bug") {
-      ctx.strokeStyle = C.bug;
-      ctx.lineWidth = 2;
-      ctx.lineCap = "round";
-      for (const side of [-1, 1]) {
-        for (const k of [-7, 0, 7]) {
-          ctx.beginPath();
-          ctx.moveTo(x + side * 6, y + k);
-          ctx.lineTo(x + side * 15, y + k + (k === 0 ? 0 : k > 0 ? 4 : -4));
-          ctx.stroke();
-        }
-      }
-      ctx.fillStyle = C.bug;
+      ctx.fillStyle = "rgba(238,240,231,0.85)";
+      ctx.fillText(o.full, x, y + r + 13);
+    }
+  };
+
+  const drawVirus = (o) => {
+    const { x, y } = o;
+    const r = o.r * (reduce ? 1 : 1 + Math.sin(o.pulse) * 0.06);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(o.rot);
+    ctx.strokeStyle = C.virusDark;
+    ctx.fillStyle = C.virus;
+    ctx.lineWidth = 3;
+    ctx.lineCap = "round";
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
       ctx.beginPath();
-      ctx.ellipse(x, y + 2, 9, 12, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(x, y - 11, 6, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = C.ink;
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(x, y - 6);
-      ctx.lineTo(x, y + 13);
+      ctx.moveTo(Math.cos(a) * r * 0.8, Math.sin(a) * r * 0.8);
+      ctx.lineTo(Math.cos(a) * r * 1.3, Math.sin(a) * r * 1.3);
       ctx.stroke();
-    } else if (it.kind === "coffee") {
-      ctx.fillStyle = C.cream;
-      pill(ctx, x - 11, y - 8, 20, 20, 4);
-      ctx.fill();
-      ctx.strokeStyle = C.cream;
-      ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.arc(x + 10, y + 2, 5, -Math.PI / 2, Math.PI / 2);
-      ctx.stroke();
-      ctx.lineWidth = 2;
-      ctx.lineCap = "round";
-      for (const dx of [-5, 1]) {
-        ctx.beginPath();
-        ctx.moveTo(x + dx, y - 11);
-        ctx.quadraticCurveTo(x + dx + 4, y - 15, x + dx, y - 19);
-        ctx.stroke();
-      }
-    } else if (it.kind === "shield") {
-      ctx.fillStyle = C.sage;
-      ctx.beginPath();
-      ctx.moveTo(x, y - 15);
-      ctx.lineTo(x + 13, y - 9);
-      ctx.quadraticCurveTo(x + 12, y + 9, x, y + 16);
-      ctx.quadraticCurveTo(x - 12, y + 9, x - 13, y - 9);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = C.text;
-      ctx.lineWidth = 2;
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.moveTo(x - 5, y);
-      ctx.lineTo(x - 1, y + 4);
-      ctx.lineTo(x + 6, y - 4);
-      ctx.stroke();
-    } else if (it.kind === "heart") {
-      ctx.fillStyle = C.cream;
-      ctx.beginPath();
-      ctx.moveTo(x, y + 10);
-      ctx.bezierCurveTo(x - 16, y - 2, x - 9, y - 14, x, y - 6);
-      ctx.bezierCurveTo(x + 9, y - 14, x + 16, y - 2, x, y + 10);
+      ctx.arc(Math.cos(a) * r * 1.35, Math.sin(a) * r * 1.35, r * 0.13, 0, Math.PI * 2);
       ctx.fill();
     }
+    const g = ctx.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.1, 0, 0, r);
+    g.addColorStop(0, "#f2917f");
+    g.addColorStop(1, C.virus);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.rotate(-o.rot);
+    /* angry little face */
+    ctx.fillStyle = C.ink;
+    ctx.beginPath();
+    ctx.arc(-r * 0.3, -r * 0.1, r * 0.12, 0, Math.PI * 2);
+    ctx.arc(r * 0.3, -r * 0.1, r * 0.12, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = C.ink;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.45, -r * 0.35);
+    ctx.lineTo(-r * 0.15, -r * 0.22);
+    ctx.moveTo(r * 0.45, -r * 0.35);
+    ctx.lineTo(r * 0.15, -r * 0.22);
+    ctx.moveTo(-r * 0.25, r * 0.35);
+    ctx.quadraticCurveTo(0, r * 0.18, r * 0.25, r * 0.35);
+    ctx.stroke();
+    ctx.restore();
+  };
+
+  const drawHalf = (h) => {
+    ctx.save();
+    ctx.translate(h.x, h.y);
+    ctx.rotate(h.rot);
+    ctx.globalAlpha = Math.min(1, h.life * 2);
+    const from = h.side < 0 ? Math.PI : 0;
+    ctx.fillStyle = h.skin;
+    ctx.beginPath();
+    ctx.arc(0, 0, h.r, from, from + Math.PI);
+    ctx.closePath();
+    ctx.fill();
+    /* the juicy cut face */
+    ctx.fillStyle = mix(h.skin, "#fff8e6", 0.55);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, h.r * 0.95, h.r * 0.16, 0, from, from + Math.PI);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
   };
 
   const draw = () => {
@@ -397,7 +452,7 @@ function createGame(canvas, { onHud, onOver, reduce }) {
 
     ctx.save();
     if (!reduce && s.shakeUntil > s.time) {
-      ctx.translate((Math.random() - 0.5) * 10, (Math.random() - 0.5) * 10);
+      ctx.translate((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 8);
     }
 
     /* faint grid, like graph paper */
@@ -414,70 +469,80 @@ function createGame(canvas, { onHud, onOver, reduce }) {
     }
     ctx.stroke();
 
-    s.items.forEach(drawItem);
+    /* juice splashes left on the board */
+    for (const p of s.splats) {
+      ctx.globalAlpha = p.life * 0.28;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+      for (const d of p.dots) {
+        ctx.beginPath();
+        ctx.arc(p.x + Math.cos(d.a) * p.r * d.d, p.y + Math.sin(d.a) * p.r * d.d, p.r * d.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.globalAlpha = 1;
 
-    const py = paddleY();
+    for (const o of s.objs) if (o.delay <= 0) (o.kind === "virus" ? drawVirus : drawFruit)(o);
+    s.halves.forEach(drawHalf);
 
-    /* magnet waves */
-    s.rings.forEach((r) => {
-      if (r.delay > 0) return;
-      ctx.globalAlpha = Math.max(0, r.life) * 0.6;
-      ctx.strokeStyle = C.cream;
+    for (const d of s.drops) {
+      ctx.globalAlpha = Math.max(0, d.life);
+      ctx.fillStyle = d.color;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    /* the blade: a glowing line that thins and fades at its tail */
+    const pts = s.trail;
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1];
+      const b = pts[i];
+      if (b.gap) continue;
+      const age = (s.time - b.t) / 0.2;
+      ctx.strokeStyle = `rgba(238,240,231,${Math.max(0, 1 - age)})`;
+      ctx.lineWidth = Math.max(1, 7 * (1 - age));
+      ctx.lineCap = "round";
+      if (!reduce) {
+        ctx.shadowColor = "rgba(199,203,184,0.9)";
+        ctx.shadowBlur = 12;
+      }
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+    }
+    ctx.shadowBlur = 0;
+
+    /* keyboard blade cursor */
+    if (cursor.shown) {
+      ctx.strokeStyle = keys.slice ? C.text : "rgba(238,240,231,0.7)";
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(s.px, py + 7, r.r, Math.PI, Math.PI * 2);
+      ctx.arc(cursor.x, cursor.y, keys.slice ? 10 : 14, 0, Math.PI * 2);
       ctx.stroke();
-    });
-    ctx.globalAlpha = 1;
-
-    /* paddle */
-    const wide = s.wideUntil > s.time;
-    if (!reduce) {
-      ctx.shadowColor = wide || s.magnetUntil > s.time ? "rgba(199,203,184,0.8)" : "rgba(199,203,184,0.45)";
-      ctx.shadowBlur = wide ? 24 : 14;
-    }
-    pill(ctx, s.px - s.pw / 2, py, s.pw, 14, 7);
-    ctx.fillStyle = C.cream;
-    ctx.fill();
-    ctx.shadowBlur = 0;
-    if (s.shield) {
-      pill(ctx, s.px - s.pw / 2 - 5, py - 5, s.pw + 10, 24, 12);
-      ctx.strokeStyle = C.sage;
-      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(cursor.x - 5, cursor.y);
+      ctx.lineTo(cursor.x + 5, cursor.y);
+      ctx.moveTo(cursor.x, cursor.y - 5);
+      ctx.lineTo(cursor.x, cursor.y + 5);
       ctx.stroke();
     }
-    if (wide && s.wideUntil - s.time < 2 && Math.floor(s.time * 6) % 2) {
-      pill(ctx, s.px - s.pw / 2, py, s.pw, 14, 7);
-      ctx.strokeStyle = C.sage;
-      ctx.lineWidth = 2;
-      ctx.stroke();
-    }
-
-    s.bits.forEach((b) => {
-      ctx.globalAlpha = Math.max(0, b.life);
-      ctx.fillStyle = b.color;
-      ctx.fillRect(b.x - 2, b.y - 2, 4, 4);
-    });
-    ctx.globalAlpha = 1;
 
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    s.texts.forEach((t) => {
-      ctx.font =
-        t.size > 18 ? `900 ${t.size}px Archivo, Inter, sans-serif` : `700 ${t.size}px Inter, system-ui, sans-serif`;
+    for (const t of s.texts) {
+      ctx.font = t.size > 18 ? `900 ${t.size}px Archivo, Inter, sans-serif` : `700 ${t.size}px Inter, system-ui, sans-serif`;
       ctx.globalAlpha = Math.max(0, Math.min(1, t.life * 1.5));
       ctx.fillStyle = t.color;
-      /* keep messages near the edge fully on the board */
       const half = ctx.measureText(t.text).width / 2 + 8;
       ctx.fillText(t.text, clamp(t.x, half, Math.max(half, W - half)), t.y);
-    });
+    }
     ctx.globalAlpha = 1;
     ctx.restore();
-
-    if (s.flashUntil > s.time) {
-      ctx.fillStyle = "rgba(217,130,107,0.12)";
-      ctx.fillRect(0, 0, W, H);
-    }
   };
 
   const frame = (now) => {
@@ -490,6 +555,7 @@ function createGame(canvas, { onHud, onOver, reduce }) {
 
   const run = () => {
     s.running = true;
+    s.last = null;
     last = performance.now();
     if (!raf) raf = requestAnimationFrame(frame);
   };
@@ -501,13 +567,15 @@ function createGame(canvas, { onHud, onOver, reduce }) {
     if (s && W && H) {
       const kx = nw / W;
       const ky = nh / H;
-      s.items.forEach((it) => {
-        it.x *= kx;
-        it.y *= ky;
-        it.vy *= ky;
-      });
-      s.px *= kx;
-      s.target *= kx;
+      for (const o of [...s.objs, ...s.halves]) {
+        o.x *= kx;
+        o.y *= ky;
+        o.vy *= ky;
+        o.vx *= kx;
+        o.g *= ky;
+      }
+      cursor.x *= kx;
+      cursor.y *= ky;
     }
     W = nw;
     H = nh;
@@ -523,7 +591,8 @@ function createGame(canvas, { onHud, onOver, reduce }) {
   return {
     keys,
     resize,
-    magnet,
+    addPoint,
+    endStroke,
     start() {
       reset();
       hud();
@@ -532,12 +601,13 @@ function createGame(canvas, { onHud, onOver, reduce }) {
     pause() {
       if (!s.running) return false;
       s.running = false;
-      keys.left = keys.right = false;
+      Object.keys(keys).forEach((k) => (keys[k] = false));
       return true;
     },
     resume: run,
-    aim(x) {
-      s.target = x;
+    clear() {
+      reset();
+      draw();
     },
     destroy() {
       cancelAnimationFrame(raf);
@@ -555,16 +625,80 @@ function Stat({ label, children }) {
   );
 }
 
-const EMPTY_HUD = {
-  score: 0,
-  combo: 0,
-  lives: LIVES,
-  level: 1,
-  shield: false,
-  shipped: 0,
-  magnet: true,
-  mission: [],
-};
+/* counts the final score up from zero */
+function CountUp({ value, reduce }) {
+  const [shown, setShown] = useState(reduce ? value : 0);
+  useEffect(() => {
+    if (reduce) return;
+    let raf;
+    const t0 = performance.now();
+    const step = (now) => {
+      const k = Math.min(1, (now - t0) / 1100);
+      setShown(Math.round(value * (1 - Math.pow(1 - k, 3))));
+      if (k < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [value, reduce]);
+  return <>{reduce ? value : shown}</>;
+}
+
+const ERROR_LINES = [
+  "ERR_STACK_INFECTED",
+  "0xDEADBEEF  memory access violation",
+  "virus.exe found in /src/skills",
+  "segmentation fault (core dumped)",
+  "restoring last good build",
+];
+
+/* full-screen "you sliced a virus" moment, on top of everything for one second */
+function VirusError({ reduce }) {
+  return createPortal(
+    <div
+      role="alert"
+      className="fixed inset-0 z-[200] grid place-items-center overflow-hidden"
+      style={{ background: reduce ? "#8c281e" : "#96261c" }}
+    >
+      <style>{`
+        @keyframes vx-flash { 0%,100% { background: #96261c } 30% { background: #c84a3a } 60% { background: #6e1610 } }
+        @keyframes vx-jitter { 0% { transform: translate(0,0) skewX(0) } 20% { transform: translate(-6px,3px) skewX(-6deg) } 40% { transform: translate(5px,-2px) skewX(4deg) } 60% { transform: translate(-3px,-3px) } 80% { transform: translate(4px,2px) skewX(-3deg) } 100% { transform: translate(0,0) } }
+        @keyframes vx-bars { from { transform: translateY(-100%) } to { transform: translateY(100%) } }
+        @keyframes vx-type { from { clip-path: inset(0 100% 0 0) } to { clip-path: inset(0 0 0 0) } }
+        .vx-bg { animation: vx-flash 0.24s steps(3) infinite }
+        .vx-big { animation: vx-jitter 0.12s steps(2) infinite; text-shadow: 4px 0 #ff2d2d, -4px 0 #35d7ff }
+        .vx-bar { animation: vx-bars 0.5s linear infinite }
+        .vx-line { animation: vx-type 0.22s steps(14) both }
+      `}</style>
+      {!reduce && <div aria-hidden className="vx-bg absolute inset-0" />}
+      {!reduce && (
+        <>
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-0 opacity-30"
+            style={{ background: "repeating-linear-gradient(0deg, rgba(0,0,0,0.5) 0 2px, transparent 2px 5px)" }}
+          />
+          <div aria-hidden className="vx-bar pointer-events-none absolute inset-x-0 top-0 h-1/4 bg-white/10" />
+        </>
+      )}
+      <div className="relative px-6 text-center text-white">
+        <p className={`font-display text-[22vw] font-black leading-none md:text-[12vw] ${reduce ? "" : "vx-big"}`}>
+          ERROR
+        </p>
+        <p className="mt-3 text-lg font-semibold uppercase tracking-[0.3em] md:text-2xl">Virus detected</p>
+        <ul aria-hidden className="mx-auto mt-6 max-w-md space-y-1 text-left font-mono text-xs text-white/90 md:text-sm">
+          {ERROR_LINES.map((l, i) => (
+            <li key={l} className={reduce ? "" : "vx-line"} style={reduce ? undefined : { animationDelay: `${i * 0.08}s` }}>
+              &gt; {l}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>,
+    document.body
+  );
+}
+
+const EMPTY_HUD = { score: 0, combo: 0, lives: LIVES, level: 1 };
 
 const roundBtn =
   "grid size-11 place-items-center rounded-full border border-white/20 text-white/80 transition hover:bg-lime hover:text-black";
@@ -575,7 +709,7 @@ export default function Play() {
   const canvasRef = useRef(null);
   const gameRef = useRef(null);
   const statusRef = useRef("idle");
-  const lastTapRef = useRef(0);
+  const timerRef = useRef(0);
   const [status, setStatusState] = useState("idle");
   const [hud, setHud] = useState(EMPTY_HUD);
   const [best, setBest] = useState(readBest);
@@ -589,26 +723,41 @@ export default function Play() {
 
   useEffect(() => {
     const canvas = canvasRef.current;
+    const finish = ({ score, level, sliced, reason }) => {
+      const newBest = score > readBest();
+      if (newBest) {
+        saveBest(score);
+        setBest(score);
+      }
+      const list = Object.entries(sliced).sort((a, b) => b[1] - a[1]);
+      setResult({ score, newBest, level, list, reason });
+      statusRef.current = "over";
+      setStatusState("over");
+      setSaid(
+        `${reason === "virus" ? "You sliced a virus." : "Out of lives."} Game over. You scored ${score} points${
+          newBest ? ", a new best" : ""
+        }.`
+      );
+    };
     const game = createGame(canvas, {
       reduce,
       onHud: setHud,
-      onOver: ({ score, caught, level, shipped }) => {
-        const newBest = score > readBest();
-        if (newBest) {
-          saveBest(score);
-          setBest(score);
-        }
-        const list = Object.entries(caught).sort((a, b) => b[1] - a[1]);
-        setResult({ score, newBest, level, shipped, list });
-        statusRef.current = "over";
-        setStatusState("over");
-        setSaid(`Game over. You scored ${score} points${newBest ? ", a new best" : ""}.`);
+      onOver: finish,
+      onVirus: (r) => {
+        statusRef.current = "virus";
+        setStatusState("virus");
+        setSaid("Virus detected.");
+        timerRef.current = setTimeout(() => {
+          game.clear();
+          finish({ ...r, reason: "virus" });
+        }, ERROR_MS);
       },
     });
     gameRef.current = game;
     const ro = new ResizeObserver(() => game.resize());
     ro.observe(canvas);
     return () => {
+      clearTimeout(timerRef.current);
       ro.disconnect();
       game.destroy();
     };
@@ -654,48 +803,53 @@ export default function Play() {
     }
   };
 
-  const fireMagnet = () => {
-    if (statusRef.current === "running") gameRef.current.magnet();
-  };
-
-  const aim = (e) => {
+  const point = (e, fresh) => {
     if (statusRef.current !== "running") return;
     const r = canvasRef.current.getBoundingClientRect();
-    gameRef.current.aim(e.clientX - r.left);
+    gameRef.current.addPoint(e.clientX - r.left, e.clientY - r.top, fresh);
   };
 
-  /* a double tap on the board fires the magnet */
   const onDown = (e) => {
-    aim(e);
-    const now = performance.now();
-    if (now - lastTapRef.current < 320) fireMagnet();
-    lastTapRef.current = now;
+    if (statusRef.current !== "running") return;
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    point(e, true);
   };
+
+  /* touch and pen slice while pressed; a mouse slices as it moves */
+  const onMove = (e) => {
+    if (e.pointerType !== "mouse" && e.buttons === 0) return;
+    point(e, false);
+  };
+
+  const onUp = () => gameRef.current?.endStroke();
 
   const onKey = (e, down) => {
     const k = e.key;
-    const left = k === "ArrowLeft" || k === "a" || k === "A";
-    const right = k === "ArrowRight" || k === "d" || k === "D";
-    if (statusRef.current === "running" && (left || right)) {
+    const dir = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down" }[k];
+    if (statusRef.current === "running" && dir) {
       e.preventDefault();
-      gameRef.current.keys[left ? "left" : "right"] = down;
+      gameRef.current.keys[dir] = down;
+      return;
+    }
+    if (statusRef.current === "running" && k === " ") {
+      e.preventDefault();
+      gameRef.current.keys.slice = down;
+      if (!down) gameRef.current.endStroke();
       return;
     }
     if (!down) return;
-    if (statusRef.current === "running" && (k === " " || k === "ArrowUp" || k === "w" || k === "W")) {
-      e.preventDefault();
-      fireMagnet();
-    } else if (k === "p" || k === "P" || (k === "Escape" && statusRef.current === "running")) {
+    if (k === "p" || k === "P" || (k === "Escape" && statusRef.current === "running")) {
       togglePause();
     } else if ((k === " " || k === "Enter") && e.target === boardRef.current) {
       e.preventDefault();
       if (statusRef.current === "paused") togglePause();
-      else if (statusRef.current !== "running") start();
+      else if (statusRef.current === "idle" || statusRef.current === "over") start();
     }
   };
 
   const playing = status === "running";
   const inRound = status === "running" || status === "paused";
+  const showPanel = status === "idle" || status === "paused" || status === "over";
 
   return (
     <section id="play" className="mt-28 md:mt-44">
@@ -706,8 +860,8 @@ export default function Play() {
             <span className="font-serif font-normal normal-case italic text-white/80">break</span>
           </h2>
           <p className="max-w-sm text-sm leading-relaxed text-white/60">
-            A small game I built for this site. Catch the tools I work with,
-            finish the stack, dodge the bugs, and use the magnet when it counts.
+            A small game I built for this site. The tools I work with are tossed
+            up like fruit. Slice them before they drop, and never slice a virus.
           </p>
         </div>
 
@@ -720,7 +874,6 @@ export default function Play() {
               <Stat label="Best">{best}</Stat>
             </div>
             <div className="flex items-center gap-3">
-              {hud.shield && <Shield size={18} className="text-lime" aria-label="Shield ready" />}
               <div className="flex gap-1.5" role="img" aria-label={`${hud.lives} of ${LIVES} lives left`}>
                 {Array.from({ length: LIVES }, (_, i) => (
                   <Heart
@@ -732,84 +885,51 @@ export default function Play() {
                 ))}
               </div>
               {inRound && (
-                <>
-                  <button
-                    type="button"
-                    onClick={fireMagnet}
-                    disabled={!hud.magnet || !playing}
-                    aria-label={hud.magnet ? "Use magnet" : "Magnet recharging"}
-                    className={`${roundBtn} disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-white/80`}
-                  >
-                    <Magnet size={16} />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={togglePause}
-                    aria-label={playing ? "Pause game" : "Resume game"}
-                    className={roundBtn}
-                  >
-                    {playing ? <Pause size={16} /> : <PlayIcon size={16} />}
-                  </button>
-                </>
+                <button
+                  type="button"
+                  onClick={togglePause}
+                  aria-label={playing ? "Pause game" : "Resume game"}
+                  className={roundBtn}
+                >
+                  {playing ? <Pause size={16} /> : <PlayIcon size={16} />}
+                </button>
               )}
             </div>
-          </div>
-
-          {/* the stack to finish */}
-          <div className="flex min-h-12 flex-wrap items-center gap-2 border-b border-white/10 px-5 py-2.5 md:px-8">
-            <span className="text-[11px] uppercase tracking-wider text-white/65">
-              {inRound
-                ? `Ship this stack${hud.shipped ? ` · ${hud.shipped} shipped` : ""}`
-                : "Ship a stack of 3 skills for a bonus"}
-            </span>
-            {inRound && (
-              <ul className="flex flex-wrap gap-1.5" aria-label="Skills the stack needs">
-                {hud.mission.map((m) => (
-                  <li
-                    key={m.label}
-                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs ${
-                      m.got ? "bg-lime font-medium text-black" : "border border-white/20 text-white/80"
-                    }`}
-                  >
-                    {m.got && <Check size={12} aria-label="caught" />}
-                    {m.label}
-                  </li>
-                ))}
-              </ul>
-            )}
           </div>
 
           <div
             ref={boardRef}
             tabIndex={0}
             role="group"
-            aria-label="Stack Catcher game board"
+            aria-label="Stack Slicer game board"
             aria-describedby="play-help"
             onKeyDown={(e) => onKey(e, true)}
             onKeyUp={(e) => onKey(e, false)}
-            onPointerMove={aim}
             onPointerDown={onDown}
-            className={`relative aspect-[4/5] max-h-[78svh] w-full outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lime/70 sm:aspect-[16/10] lg:aspect-[16/7] short:aspect-auto short:h-[85svh] ${
-              playing ? "touch-none" : "touch-pan-y"
+            onPointerMove={onMove}
+            onPointerUp={onUp}
+            onPointerCancel={onUp}
+            onPointerLeave={onUp}
+            className={`relative aspect-[4/5] max-h-[78svh] w-full select-none outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lime/70 sm:aspect-[16/10] lg:aspect-[16/7] short:aspect-auto short:h-[85svh] ${
+              playing ? "touch-none cursor-crosshair" : "touch-pan-y"
             }`}
           >
             <canvas ref={canvasRef} aria-hidden className="absolute inset-0 h-full w-full" />
 
-            {status !== "running" && (
+            {showPanel && (
               <div className="absolute inset-0 grid place-items-center overflow-y-auto bg-black/55 p-5 text-center backdrop-blur-[2px]">
                 <div className="max-w-md">
                   {status === "idle" && (
                     <>
                       <p className="font-display text-3xl font-black uppercase md:text-5xl">
                         <span className="silver-text">Stack</span>{" "}
-                        <span className="font-serif font-normal normal-case italic text-white/80">catcher</span>
+                        <span className="font-serif font-normal normal-case italic text-white/80">slicer</span>
                       </p>
                       <ul className="mx-auto mt-4 max-w-xs list-disc space-y-1.5 pl-4 text-left text-sm text-white/80 short:hidden">
-                        <li>Catch skills for points. Every 5 in a row raises the multiplier.</li>
-                        <li>Catch the 3 highlighted skills to ship a stack for a big bonus.</li>
-                        <li>Magnet: double-tap, press Space or tap the magnet button.</li>
-                        <li>A shield blocks one bug. Coffee widens your paddle.</li>
-                        <li>Catch 3 bugs and the round is over.</li>
+                        <li>Swipe across the tech to slice it before it drops.</li>
+                        <li>Slice 3 or more in one swipe for a bonus.</li>
+                        <li>Every tech that drops costs a life. You have 3.</li>
+                        <li>Never slice a virus. It crashes the whole round.</li>
                       </ul>
                     </>
                   )}
@@ -818,17 +938,20 @@ export default function Play() {
                   )}
                   {status === "over" && result && (
                     <>
-                      <p className="font-serif text-2xl italic text-white/80 md:text-3xl">Game over</p>
-                      <p className="mt-1 font-display text-5xl font-black tabular-nums md:text-7xl">
-                        <span className="silver-text">{result.score}</span>
+                      <p className="font-serif text-2xl italic text-white/80 md:text-3xl">
+                        {result.reason === "virus" ? "You sliced a virus" : "Out of lives"}
+                      </p>
+                      <p className="mt-1 font-display text-6xl font-black tabular-nums md:text-8xl">
+                        <span className="silver-text">
+                          <CountUp key={result.score + result.level} value={result.score} reduce={reduce} />
+                        </span>
                       </p>
                       <p className="mt-2 text-sm text-white/75">
-                        {result.newBest ? "New best score!" : `Best: ${best}`} · level {result.level} ·{" "}
-                        {result.shipped} {result.shipped === 1 ? "stack" : "stacks"} shipped
+                        {result.newBest ? "New best score!" : `Best: ${best}`} · reached level {result.level}
                       </p>
                       {result.list.length > 0 && (
                         <ul
-                          aria-label="Skills you caught"
+                          aria-label="Tech you sliced"
                           className="mt-4 flex max-h-24 flex-wrap justify-center gap-1.5 overflow-hidden short:hidden"
                         >
                           {result.list.slice(0, 8).map(([name, n]) => (
@@ -855,12 +978,15 @@ export default function Play() {
         </div>
 
         <p id="play-help" className="mt-4 text-sm text-white/60">
-          Move with your mouse, the arrow keys or your finger. Space or a double tap fires the magnet. Press P to pause.
+          Swipe with your finger or move your mouse across the tech. With a keyboard, move the blade with the arrow keys
+          and hold Space to slice. Press P to pause.
         </p>
         <p className="sr-only" aria-live="polite">
           {said}
         </p>
       </div>
+
+      {status === "virus" && <VirusError reduce={reduce} />}
     </section>
   );
 }
