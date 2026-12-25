@@ -1,12 +1,8 @@
 import { useEffect, useState } from "react";
-import { motion } from "framer-motion";
 import { ArrowUp, ArrowUpRight, Download, Mail } from "lucide-react";
 import { contact, navLinks } from "../data/content";
 
-const ease = [0.22, 1, 0.36, 1];
-
-const iconBtn =
-  "grid h-12 w-12 place-items-center rounded-full border border-white/20 text-white/80 transition hover:border-lime hover:bg-lime hover:text-black";
+const iconBtn = "btn-icon";
 
 function GithubIcon() {
   return (
@@ -46,55 +42,42 @@ export default function Footer() {
   const links = navLinks.filter((l) => l.href !== "#home");
 
   return (
-    <footer className="relative isolate mt-28 overflow-hidden border-t border-sage/30 bg-gradient-to-b from-pine/60 to-ink px-gutter pt-16 md:mt-44 md:pt-24">
-      {/* soft lime glow */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute -top-40 left-1/2 -z-10 h-80 w-[70%] -translate-x-1/2 rounded-full bg-lime/10 blur-3xl"
-      />
-
-      {/* call to action */}
-      <motion.div
-        initial={{ opacity: 0, y: 40 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, amount: 0.3 }}
-        transition={{ duration: 0.9, ease }}
-        className="flex flex-col gap-8 md:flex-row md:items-end md:justify-between"
-      >
-        <h2 className="font-display text-[10vw] font-black uppercase leading-[0.95] md:text-[min(5vw,8rem)]">
-          <span className="silver-text block pb-[0.08em]">Have an opportunity?</span>
-          <span className="block pb-[0.08em] font-serif font-normal normal-case italic text-lime">
-            Let's build something together.
+    <footer className="relative mt-24 px-gutter pt-4 md:mt-36">
+      {/* call to action, on one raised panel */}
+      <div className="neu flex flex-col gap-6 rounded-3xl p-6 md:flex-row md:flex-wrap md:items-center md:justify-between md:p-10">
+        <h2>
+          <span className="block font-display text-[2rem] font-extrabold leading-[1.05] tracking-[-0.02em] text-white md:text-5xl">
+            Have an opportunity?
+          </span>
+          <span className="mt-2 block text-lg text-white/70 md:text-xl">
+            Let's build something together
           </span>
         </h2>
 
-        <div className="flex flex-wrap gap-3">
-          <a
-            href={`mailto:${contact.email}`}
-            className="inline-flex items-center gap-1.5 rounded-full bg-lime px-6 py-3 text-sm font-medium text-black transition hover:bg-white"
-          >
-            Email me <ArrowUpRight size={14} />
+        <div className="flex flex-wrap gap-4">
+          <a href={`mailto:${contact.email}`} className="btn btn-primary">
+            Email me <ArrowUpRight size={16} />
           </a>
           <a
             href="/resume.pdf"
             download="Chandra-Narayan-Panda-Resume.pdf"
-            className="inline-flex items-center gap-1.5 rounded-full border border-white/25 px-6 py-3 text-sm text-white/90 transition hover:bg-white hover:text-black"
+            className="btn btn-soft"
           >
-            Resume <Download size={14} />
+            Resume <Download size={16} />
           </a>
         </div>
-      </motion.div>
+      </div>
 
       {/* columns */}
-      <div className="mt-14 grid gap-10 border-t border-white/10 pt-10 sm:grid-cols-2 md:mt-20 md:grid-cols-3">
+      <div className="mt-14 grid grid-cols-[minmax(0,1fr)] gap-10 sm:grid-cols-2 md:mt-20 md:grid-cols-3">
         <div>
-          <p className="text-xs uppercase tracking-wider text-white/50">Navigate</p>
-          <ul className="mt-4 grid grid-cols-2 gap-x-6 gap-y-2 pointer-coarse:gap-y-0">
+          <p className="text-sm text-white/60">Navigate</p>
+          <ul className="mt-4 flex flex-wrap gap-x-6 gap-y-2 pointer-coarse:gap-y-0">
             {links.map((n) => (
               <li key={n.href}>
                 <a
                   href={n.href}
-                  className="tap-text text-lg text-white/80 transition hover:text-lime"
+                  className="tap-text text-lg text-white/85 transition-colors hover:text-white"
                 >
                   {n.label}
                 </a>
@@ -104,8 +87,8 @@ export default function Footer() {
         </div>
 
         <div>
-          <p className="text-xs uppercase tracking-wider text-white/50">Connect</p>
-          <div className="mt-4 flex items-center gap-3">
+          <p className="text-sm text-white/60">Connect</p>
+          <div className="mt-4 flex items-center gap-4">
             <a
               href={contact.github}
               target="_blank"
@@ -130,21 +113,18 @@ export default function Footer() {
           </div>
           <a
             href={`mailto:${contact.email}`}
-            className="tap-text mt-5 block break-all text-sm text-white/60 transition hover:text-lime"
+            className="tap-text mt-5 block break-all text-sm text-white/70 transition-colors hover:text-white"
           >
             {contact.email}
           </a>
         </div>
 
         <div>
-          <p className="text-xs uppercase tracking-wider text-white/50">Based in</p>
+          <p className="text-sm text-white/60">Based in</p>
           <p className="mt-4 text-lg text-white/80">{contact.location}</p>
           {time && (
             <p className="mt-2 inline-flex items-center gap-2 text-sm text-white/60">
-              <span className="relative flex h-2 w-2">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-lime opacity-70" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-lime" />
-              </span>
+              <span aria-hidden className="size-2 rounded-full bg-[#9fd49b]" />
               Local time {time} IST
             </p>
           )}
@@ -161,13 +141,6 @@ export default function Footer() {
         role="img"
         aria-label="Chandra Narayan Panda"
       >
-        <defs>
-          <linearGradient id="foot-face" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#eef0e7" />
-            <stop offset="0.6" stopColor="#c7cbb8" />
-            <stop offset="1" stopColor="#6b7f67" />
-          </linearGradient>
-        </defs>
         <text
           x="20"
           y="105"
@@ -175,7 +148,7 @@ export default function Footer() {
           fontWeight="900"
           textLength="960"
           lengthAdjust="spacingAndGlyphs"
-          fill="url(#foot-face)"
+          fill="#1b3427"
           style={{ fontFamily: "'Archivo', 'Arial Black', sans-serif" }}
         >
           CHANDRA PANDA
@@ -183,16 +156,16 @@ export default function Footer() {
       </svg>
 
       {/* bottom bar */}
-      <div className="mt-6 flex flex-col gap-4 border-t border-white/10 pb-[max(2rem,env(safe-area-inset-bottom,0px))] pt-8 text-xs text-white/50 md:flex-row md:items-center md:justify-between">
+      <div className="mt-4 flex flex-col gap-4 pb-[max(2rem,env(safe-area-inset-bottom,0px))] pt-6 text-sm text-white/60 md:flex-row md:items-center md:justify-between">
         <p>
           © {new Date().getFullYear()} Chandra Narayan Panda. Built with React,
           Tailwind CSS and Framer Motion.
         </p>
         <a
           href="#home"
-          className="tap inline-flex w-fit items-center gap-2 rounded-full border border-white/20 px-4 py-2 transition hover:border-lime hover:bg-lime hover:text-black"
+          className="btn btn-soft w-fit"
         >
-          Back to top <ArrowUp size={14} />
+          Back to top <ArrowUp size={16} />
         </a>
       </div>
     </footer>

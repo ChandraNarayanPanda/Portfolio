@@ -43,7 +43,7 @@ export default function PreviewVideo({ src, title }) {
         aria-hidden
         tabIndex={-1}
         onPlaying={() => setStarted(true)}
-        className={`absolute inset-0 h-full w-full object-cover transition duration-700 group-hover:scale-105 ${
+        className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ${
           started ? "opacity-100" : "opacity-0"
         }`}
       />
@@ -52,7 +52,7 @@ export default function PreviewVideo({ src, title }) {
           type="button"
           onClick={() => setStopped((s) => !s)}
           aria-label={`${stopped ? "Play" : "Pause"} ${title} preview`}
-          className="absolute bottom-2 left-2 z-10 grid size-11 place-items-center rounded-full bg-black/60 text-white/80 transition hover:bg-lime hover:text-black"
+          className="btn-icon absolute bottom-3 left-3 z-10 !size-11"
         >
           {stopped ? <Play size={14} /> : <Pause size={14} />}
         </button>

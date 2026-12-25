@@ -1,9 +1,8 @@
 import Experience from "./components/Experience";
 import Certificates from "./components/Certificates";
 
-import { useCallback, useEffect, useState } from "react";
-import { AnimatePresence, MotionConfig } from "framer-motion";
-import Preloader from "./components/Preloader";
+import { useEffect } from "react";
+import { MotionConfig } from "framer-motion";
 import CustomCursor from "./components/CustomCursor";
 import Navbar from "./components/Navbar";
 import Hero from "./components/Hero";
@@ -14,20 +13,11 @@ import Projects from "./components/Projects";
 import Play from "./components/Play";
 import Contact from "./components/Contact";
 import Footer from "./components/Footer";
-import useScrollLock from "./useScrollLock";
 
 export default function App() {
-  const [loading, setLoading] = useState(
-    () => !window.matchMedia("(prefers-reduced-motion: reduce)").matches
-  );
-  const finishLoading = useCallback(() => setLoading(false), []);
-
-  useScrollLock(loading);
-
   /* Opening or reloading /#experience: the browser looks for the section
      before React has drawn it, so go there once the page is ready. */
   useEffect(() => {
-    if (loading) return;
     const id = window.location.hash.slice(1);
     const target = id && document.getElementById(id);
     if (!target) return;
@@ -59,7 +49,7 @@ export default function App() {
       window.removeEventListener("load", go);
       inputs.forEach((n) => window.removeEventListener(n, stop));
     };
-  }, [loading]);
+  }, []);
 
   return (
     <MotionConfig reducedMotion="user">
@@ -70,12 +60,9 @@ export default function App() {
         Skip to content
       </a>
       <CustomCursor />
-      <AnimatePresence>
-        {loading && <Preloader key="preloader" onDone={finishLoading} />}
-      </AnimatePresence>
-      <Navbar ready={!loading} />
+      <Navbar />
       <main id="main" tabIndex={-1} className="outline-none">
-        <Hero ready={!loading} />
+        <Hero />
         <Intro />
         <Marquee />
         <Services />

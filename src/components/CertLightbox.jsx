@@ -53,7 +53,7 @@ export default function CertLightbox({ item, onClose }) {
           type="button"
           onClick={onClose}
           aria-label="Close certificate"
-          className="absolute -top-12 right-0 grid size-11 place-items-center rounded-full border border-white/25 bg-black/60 text-white transition hover:bg-lime hover:text-black short:-right-14 short:top-0"
+          className="btn-icon absolute -top-14 right-0 !size-11 short:-right-14 short:top-0"
         >
           <X size={18} />
         </button>

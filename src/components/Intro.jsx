@@ -1,15 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  motion,
-  useMotionValue,
-  useReducedMotion,
-  useScroll,
-  useTransform,
-} from "framer-motion";
+import { motion, useMotionValue, useReducedMotion, useTransform } from "framer-motion";
 import { Play, Square } from "lucide-react";
 import { introText } from "../data/content";
-
-const ease = [0.22, 1, 0.36, 1];
+import SectionHeading from "./SectionHeading";
 
 /* Your own recorded voice (best quality). Put the file in public/audio/
    Example: const AUDIO_SRC = "/audio/intro.mp3";
@@ -66,43 +59,7 @@ const facts = [
   { label: "Looking for", value: "Entry-level Web Developer or AI/ML role" },
 ];
 
-function Word({ children, bold, progress, range }) {
-  const opacity = useTransform(progress, range, [0.15, 1]);
-  return (
-    <motion.span
-      aria-hidden
-      style={{ opacity }}
-      className={`mr-[0.28em] inline-block ${bold ? "font-semibold text-white" : ""}`}
-    >
-      {children}
-    </motion.span>
-  );
-}
-
 const paraClass = "max-w-[85rem] text-base leading-relaxed text-white/80 md:text-lg";
-
-function RevealText() {
-  const ref = useRef(null);
-  const { scrollYProgress } = useScroll({
-    target: ref,
-    offset: ["start 0.9", "end 0.5"],
-  });
-  return (
-    <p ref={ref} className={paraClass}>
-      <span className="sr-only">{plain}</span>
-      {words.map((item, i) => (
-        <Word
-          key={i}
-          bold={item.bold}
-          progress={scrollYProgress}
-          range={[i / words.length, Math.min(1, (i + 4) / words.length)]}
-        >
-          {item.w}
-        </Word>
-      ))}
-    </p>
-  );
-}
 
 function PlainText() {
   return (
@@ -332,23 +289,12 @@ export default function Intro() {
       ref={sectionRef}
       className="relative mt-24 overflow-x-clip px-gutter md:mt-36"
     >
-      <h2 className="font-display text-[14vw] font-black uppercase leading-[0.9] md:text-[min(7vw,11.2rem)]">
-        <span className="silver-text">About</span>{" "}
-        <span className="font-serif font-normal normal-case italic text-white/80">
-          me
-        </span>
-      </h2>
+      <SectionHeading title="About me" />
 
-      <div className="mt-10 grid items-center gap-10 md:mt-16 md:grid-cols-[minmax(0,380px)_minmax(0,1fr)] md:gap-16">
+      <div className="mt-10 grid items-center gap-10 md:mt-14 md:grid-cols-[minmax(0,380px)_minmax(0,1fr)] md:gap-16">
         {/* Photo with the voice button */}
-        <motion.div
-          initial={{ opacity: 0, y: 40 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.15 }}
-          transition={{ duration: 0.9, ease }}
-          className="mx-auto w-full max-w-[340px] md:mx-0 md:max-w-none"
-        >
-          <div className="relative">
+        <div className="mx-auto w-full max-w-[340px] md:mx-0 md:max-w-none">
+          <div className="neu relative rounded-[28px] p-2">
             {/* rings that pulse with the voice */}
             {playing && !reduce && (
               <>
@@ -367,7 +313,7 @@ export default function Intro() {
 
             <motion.div
               style={reduce ? undefined : { scale: photoScale }}
-              className="relative overflow-hidden rounded-3xl border border-white/10 bg-white/[0.03]"
+              className="relative overflow-hidden rounded-[20px] bg-pine"
             >
               {imgFailed ? (
                 <div className="grid aspect-[1200/1607] w-full place-items-center p-6 text-center text-sm text-white/60">
@@ -394,11 +340,7 @@ export default function Intro() {
                     type="button"
                     onClick={toggleVoice}
                     aria-pressed={playing}
-                    className={`inline-flex items-center gap-2 rounded-full px-5 py-3 text-sm font-medium transition ${
-                      playing
-                        ? "bg-white text-black"
-                        : "animate-pulse bg-lime text-black hover:bg-white"
-                    }`}
+                    className="btn btn-primary"
                   >
                     {playing ? (
                       <>
@@ -414,13 +356,11 @@ export default function Intro() {
               )}
             </motion.div>
           </div>
-        </motion.div>
+        </div>
 
         {/* Name + intro text, on the right */}
         <div className="min-w-0">
-          <p className="text-sm uppercase tracking-[0.25em] text-white/50">
-            Hello, I'm
-          </p>
+          <p className="text-base text-white/60">Hello, I'm</p>
 
           <motion.div
             initial="hidden"
@@ -462,35 +402,21 @@ export default function Intro() {
             />
           </svg>
 
-          <p className="mt-4 font-serif text-xl italic text-white/60 md:text-2xl">
-            Aspiring Web Developer | AI/ML Enthusiast
+          <p className="mt-4 text-lg text-white/75 md:text-xl">
+            Aspiring web developer and AI/ML enthusiast
           </p>
 
-          <motion.div
-            initial={{ opacity: 0, y: 30 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.15 }}
-            transition={{ duration: 0.9, ease }}
-            className="mt-8 border-t border-white/10 pt-6"
-          >
-            {playing ? (
-              <SpeakingText active={active} />
-            ) : reduce ? (
-              <PlainText />
-            ) : (
-              <RevealText />
-            )}
-          </motion.div>
+          <div className="mt-8">
+            {playing ? <SpeakingText active={active} /> : <PlainText />}
+          </div>
         </div>
       </div>
 
-      <ul className="mt-14 grid gap-6 border-t border-white/10 pt-8 sm:grid-cols-2 md:grid-cols-4">
+      <ul className="mt-12 grid gap-4 sm:grid-cols-2 md:mt-16 lg:grid-cols-4">
         {facts.map((f) => (
-          <li key={f.label}>
-            <span className="block text-xs uppercase tracking-wider text-white/50">
-              {f.label}
-            </span>
-            <span className="mt-2 block text-sm text-white/80">{f.value}</span>
+          <li key={f.label} className="neu-in rounded-2xl p-4 md:p-5">
+            <span className="block text-sm text-white/60">{f.label}</span>
+            <span className="mt-1 block text-[15px] text-white">{f.value}</span>
           </li>
         ))}
       </ul>
