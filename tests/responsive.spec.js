@@ -385,17 +385,19 @@ test.describe("touch, accessibility and fallbacks", () => {
 
   test("project video waits for its card and never hides the picture", async ({ page }) => {
     await open(page);
-    const loaded = () => page.locator("#projects video").evaluate((v) => v.readyState);
+    /* the first card's video; each card has its own */
+    const video = page.locator("#projects video").first();
+    const loaded = () => video.evaluate((v) => v.readyState);
     expect(await loaded()).toBe(0);
     const picture = page.locator("#projects img").first();
     await picture.scrollIntoViewIfNeeded();
     await expect.poll(loaded).toBeGreaterThan(0);
     await expect(picture).toBeVisible();
-    const pause = page.getByRole("button", { name: /^Pause .* preview$/ });
-    const paused = () => page.locator("#projects video").evaluate((v) => v.paused);
+    const pause = page.getByRole("button", { name: /^Pause .* preview$/ }).first();
+    const paused = () => video.evaluate((v) => v.paused);
     await pause.click();
     await expect.poll(paused).toBe(true);
-    await page.getByRole("button", { name: /^Play .* preview$/ }).click();
+    await page.getByRole("button", { name: /^Play .* preview$/ }).first().click();
     await expect.poll(paused).toBe(false);
   });
 
