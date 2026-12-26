@@ -5,8 +5,8 @@ const META = { dark: "#0f1f17", light: "#e6e9dc" };
 
 /* after the photo has risen in */
 const START_MS = 1900;
-/* how long the cream theme stays before bleeding back: 2 seconds */
-const HOLD_MS = 2000;
+/* how long the cream theme stays before bleeding back: 1 second */
+const HOLD_MS = 1000;
 
 function setTheme(theme) {
   if (theme === "light") document.documentElement.dataset.theme = "light";
