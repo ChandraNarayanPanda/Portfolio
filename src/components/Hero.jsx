@@ -1,6 +1,7 @@
 import { motion } from "framer-motion";
 import { ArrowDownLeft, Download } from "lucide-react";
 import WindLeaves from "./WindLeaves";
+import HeroTitle, { CodeField } from "./HeroTitle";
 import useInkTheme from "../useInkTheme";
 
 const ease = [0.22, 1, 0.36, 1];
@@ -54,6 +55,8 @@ export default function Hero({ ready }) {
       className="hero relative h-svh min-h-[560px] overflow-hidden"
     >
       <div aria-hidden className="spotlight absolute inset-0" />
+      {/* a field of drifting code characters, glowing where the pointer goes */}
+      <CodeField ready={ready} />
 
       {/* leaves blowing in the wind, between the name and the photo */}
       <motion.div
@@ -68,17 +71,8 @@ export default function Hero({ ready }) {
 
       {/* Headline + info row (no z-index here, so children layer against the photo) */}
       <div className="absolute inset-x-0 top-[15%] md:top-[30%]">
-        <motion.h1
-          initial={{ opacity: 0, y: 40 }}
-          animate={ready ? { opacity: 1, y: 0 } : {}}
-          transition={{ duration: 1, ease, delay: 0.1 }}
-          className="silver-text relative z-10 select-none text-center font-display text-[15.5vw] font-black leading-none tracking-tight"
-        >
-          <span className="sr-only">
-            Chandra Narayan Panda, Aspiring Web Developer and AI/ML Enthusiast,{" "}
-          </span>
-          PORTFOLIO
-        </motion.h1>
+        {/* PORTFOLIO, drawn like a type design: outlines, then filled, one letter selected at a time */}
+        <HeroTitle ready={ready} />
 
         <motion.div
           initial={{ opacity: 0, y: 20 }}

@@ -70,7 +70,6 @@ export default function App() {
       >
         Skip to content
       </a>
-      <CustomCursor />
       <AnimatePresence>
         {loading && <Preloader key="preloader" onDone={finishLoading} />}
       </AnimatePresence>
@@ -89,6 +88,7 @@ export default function App() {
       <Footer />
       {/* leaves drifting over the rest of the page (the hero has its own; the About portal and the game stay clear) */}
       <WindLeaves page active={!loading} hideOver={["#home", "#about-portal", "#play [role=group]"]} />
+      <CustomCursor />
     </MotionConfig>
   );
 }
